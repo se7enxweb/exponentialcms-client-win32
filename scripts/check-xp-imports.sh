@@ -8,10 +8,11 @@ vista='GetTickCount64|InitializeSRWLock|AcquireSRWLock|ReleaseSRWLock|TryAcquire
 w2k='AddVectoredExceptionHandler|RemoveVectoredExceptionHandler|GetModuleHandleEx|getaddrinfo|freeaddrinfo|getnameinfo|GetNativeSystemInfo|IsWow64Process|AttachConsole|GetConsoleProcessList'
 fail=0
 for exe in "$@"; do
-    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3; next} dll != "" && /^[[:space:]]+[0-9a-f]+[[:space:]]+[0-9]+[[:space:]]+[A-Za-z_]/ {print dll ":" $3}' | sort -u)
+    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3; next} /^[[:space:]]*$/ {dll=""} dll != "" && /^[[:space:]]+[0-9a-f]+[[:space:]]/ && $NF ~ /^[A-Za-z_][A-Za-z0-9_@]*$/ {print dll ":" $NF}' | sort -u)
     count=$(echo "$names" | grep -c : || true)
     if [ "$count" -lt 10 ]; then
-        echo "FAIL $exe: the import table was not read ($count functions)"; fail=1; continue
+        echo "FAIL $exe: the import table was not read ($count functions)"; "$objdump" -p "$exe" | grep -A3 "DLL Name" | head -8
+        fail=1; continue
     fi
     echo "$exe: $count imports from $(echo "$names" | cut -d: -f1 | sort -u | tr '\n' ' ')"
     bad=$(echo "$names" | grep -E ":($vista)" || true)
