@@ -38,4 +38,7 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && { echo "the release exists"; exit 0; }
           notes=$(awk "/^## $(cat VERSION)\$/{f=1;next} /^## /{f=0} f" CHANGELOG.md)
+          gw="https://exponential.gateway.scarf.sh/${GITHUB_REPOSITORY#*/}/$GITHUB_REF_NAME"
+          dl=$(for f in dist/*.zip; do n=$(basename "$f"); echo "- [$n]($gw/$n)"; done)
+          notes=$(printf '%s\n\n### Downloads\n\n%s\n' "$notes" "$dl")
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$notes" dist/*.zip

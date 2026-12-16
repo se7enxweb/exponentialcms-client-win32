@@ -49,6 +49,19 @@ unpack it anywhere. It holds `expcat.exe`, `ExpReader.exe`, the library (`lib/ex
 `lib/libexpclient.a` from MinGW-w64), `include/exponential/` and the example sources. The programs are linked
 statically: no Visual C++ or MinGW runtime DLLs are needed.
 
+Version 0.0.1:
+
+- [expclient-0.0.1-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-x64.zip)
+- [expclient-0.0.1-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-x86.zip)
+- [expclient-0.0.1-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-arm64.zip)
+- [expclient-0.0.1-mingw-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-mingw-x64.zip)
+- [expclient-0.0.1-mingw-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-mingw-x86.zip)
+- [expclient-0.0.1-legacy-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-legacy-x86.zip)
+
+The links of every version are in its release notes. A download link has the form
+`https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v<version>/<file>`: it redirects to the file of
+the GitHub release and counts the download in the project's download statistics.
+
 ## Getting started
 
 ```
