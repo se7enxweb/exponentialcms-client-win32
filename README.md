@@ -3,7 +3,7 @@
 The Win32 client of the [Exponential](https://github.com/se7enxweb/exponential) content REST API
 (`/api/content/v1`): a C library for Windows that reads an Exponential installation over HTTPS, with a console
 example (`expcat.exe`) and a small classic Win32 reader (`ExpReader.exe`: a ListView of a location's children and the
-text of the selected item). It builds with MSVC (Visual Studio 2015 and later) and MinGW-w64, for x86, x64 and ARM64.
+text of the selected item). It builds with MSVC (CI: Visual Studio 2022) and MinGW-w64, for x86, x64 and ARM64.
 
 It is generated from the kernel's headless contract: the OpenAPI 3.1 document every installation serves at
 `/api/openapi.json` and the kernel keeps as `share/api/exponential-core.openapi.json` (copied to `schema/`, with

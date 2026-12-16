@@ -1,4 +1,4 @@
-# exponentialcms-client-win32 - CMake for MSVC (Visual Studio 2015 and later) and MinGW-w64 (native or cross).
+# exponentialcms-client-win32 - CMake for MSVC (Visual Studio 2017 and later) and MinGW-w64 (native or cross).
 #
 #   cmake -B build -A x64                                       MSVC, WinHTTP (Windows 7 SP1 and later)
 #   cmake -B build -A Win32                                     MSVC, 32-bit

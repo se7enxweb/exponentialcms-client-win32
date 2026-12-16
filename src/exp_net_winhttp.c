@@ -96,7 +96,7 @@ static int add_header(HINTERNET request, const char *name, const char *value)
 static void failure(const char *what, const char *host, char *error, int error_size)
 {
     DWORD code = GetLastError();
-    char text[160];
+    char text[200];
     const char *reason;
 
     switch (code) {
