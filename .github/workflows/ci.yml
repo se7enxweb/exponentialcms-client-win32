@@ -90,6 +90,9 @@ jobs:
           cmake --build build/${{ matrix.name }} -j4
           cmake --install build/${{ matrix.name }} --prefix build/install-${{ matrix.name }} --strip
           ${{ matrix.cpu }}-w64-mingw32-objdump -p build/install-${{ matrix.name }}/expcat.exe | grep -E 'DLL Name|Subsystem|MajorOSystemVersion|MajorSubsystemVersion' | sort -u
+      - name: The legacy programs import nothing Windows XP lacks
+        if: matrix.transport == 'mbedtls'
+        run: scripts/check-xp-imports.sh build/install-${{ matrix.name }}/expcat.exe build/install-${{ matrix.name }}/ExpReader.exe
       - name: Zip
         run: scripts/package.sh build/install-${{ matrix.name }} ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
