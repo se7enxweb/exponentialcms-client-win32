@@ -161,11 +161,31 @@ that file to generate structs for them as well. Generating needs Python 3; build
 
 - The headless guide: [doc/eng-us/headless](https://github.com/se7enxweb/exponential/tree/main/doc/eng-us/headless)
   in the kernel repository, and [eZpedia: Exponential headless](https://ezpedia.exponential.earth/en/exp/headless).
-- The other clients: [C++/WinRT](https://github.com/se7enxweb/exponentialcms-client-cppwinrt),
-  [DOS](https://github.com/se7enxweb/exponentialcms-client-dos),
-  [Amiga](https://github.com/se7enxweb/exponentialcms-client-amiga),
-  [TypeScript](https://github.com/se7enxweb/exponentialcms-client-typescript),
-  and the rest of the `exponentialcms-client-*` repositories.
+
+## Other clients
+
+The same contract, generated for other platforms. The contract itself is described in the
+[headless guides](https://github.com/se7enxweb/exponential/tree/main/doc/eng-us/headless) and on
+[eZpedia](https://ezpedia.exponential.earth/en/exp/headless).
+
+- TypeScript: [@exponentialcms/client-typescript](https://www.npmjs.com/package/@exponentialcms/client-typescript) on npm
+- Dart and Flutter: [exponentialcms_client](https://pub.dev/packages/exponentialcms_client) on pub.dev
+- PHP: [se7enxweb/exponentialcms-client-php](https://packagist.org/packages/se7enxweb/exponentialcms-client-php) on Packagist
+- Python: [exponentialcms-client](https://pypi.org/project/exponentialcms-client/) on PyPI
+- Ruby: [exponentialcms-client](https://rubygems.org/gems/exponentialcms-client) on RubyGems
+- Rust: [exponentialcms-client](https://crates.io/crates/exponentialcms-client) on crates.io
+- Go: [exponentialcms-client-go](https://pkg.go.dev/github.com/se7enxweb/exponentialcms-client-go)
+- .NET (C#): [ExponentialCMS.Client](https://www.nuget.org/packages/ExponentialCMS.Client) on NuGet
+- PowerShell: [ExponentialCMS](https://www.powershellgallery.com/packages/ExponentialCMS) on the PowerShell Gallery, built on the .NET client
+- Kotlin and Java (Android, JVM): [exponentialcms-client-kotlin](https://github.com/se7enxweb/exponentialcms-client-kotlin)
+- Swift and Objective-C: [exponentialcms-client-swift](https://swiftpackageindex.com/se7enxweb/exponentialcms-client-swift) for Swift Package Manager
+- C++/Qt (KDE): [exponentialcms-client-qt](https://github.com/se7enxweb/exponentialcms-client-qt)
+- Vala/GObject (GNOME): [exponentialcms-client-vala](https://github.com/se7enxweb/exponentialcms-client-vala)
+- C++/WinRT (Windows 10 and 11): [exponentialcms-client-cppwinrt](https://github.com/se7enxweb/exponentialcms-client-cppwinrt)
+- C for 32-bit DOS (DJGPP, Watt-32): [exponentialcms-client-dos](https://github.com/se7enxweb/exponentialcms-client-dos)
+- Haiku: [exponentialcms-client-haiku](https://github.com/se7enxweb/exponentialcms-client-haiku), native C++ on the Network Kit
+- Amiga: [exponentialcms-client-amiga](https://github.com/se7enxweb/exponentialcms-client-amiga), AmigaOS 3.x, 4.x and MorphOS
+- A Flutter reader app built on the Dart client: [exponentialcms-example-flutter](https://github.com/se7enxweb/exponentialcms-example-flutter)
 
 ## Versions
 
