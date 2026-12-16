@@ -1,0 +1,98 @@
+name: CI
+
+# Builds only on GitHub-hosted runners: nothing runs on a server of ours or in an emulator. The contract is valid
+# OpenAPI 3.1 and the committed C layer is what it generates; the portable core is strict C89 and reads the fixtures
+# (Linux); MSVC builds x64, x86 and ARM64 with WinHTTP and runs the decoder test (Windows); MinGW-w64 cross-builds
+# x86 and x64 with WinHTTP and the legacy x86 build (Winsock + Mbed TLS, Windows 2000/XP and later) from Linux.
+# The release workflow calls this one and publishes its archives.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openapi-spec-validator==0.7.2
+      - run: python3 scripts/validate.py
+      - run: scripts/generate.sh
+      - name: The generated C layer is current
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; echo "::error::run scripts/generate.sh and commit the result"; exit 1; fi
+
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The core as strict C89, the parser and the generated decoders read the fixtures
+        run: |
+          cmake -B build/host
+          cmake --build build/host
+          ctest --test-dir build/host --output-on-failure
+
+  msvc:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (Visual Studio, WinHTTP)
+        run: |
+          cmake -B build/msvc -A ${{ matrix.arch }}
+          cmake --build build/msvc --config Release
+          cmake --install build/msvc --config Release --prefix build/install
+      - name: The decoder test
+        if: matrix.arch != 'ARM64'
+        run: ctest --test-dir build/msvc -C Release --output-on-failure
+      - name: Zip
+        shell: bash
+        run: |
+          case "${{ matrix.arch }}" in x64) n=win-x64;; Win32) n=win-x86;; ARM64) n=win-arm64;; esac
+          scripts/package.sh build/install "$n"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expclient-msvc-${{ matrix.arch }}
+          path: build/dist/*.zip
+
+  mingw:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: i686, transport: winhttp, name: mingw-x86 }
+          - { cpu: x86_64, transport: winhttp, name: mingw-x64 }
+          - { cpu: i686, transport: mbedtls, name: legacy-x86 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q mingw-w64
+      - name: Mbed TLS and the root certificates
+        if: matrix.transport == 'mbedtls'
+        run: scripts/fetch-deps.sh
+      - name: Cross-compile (MinGW-w64, ${{ matrix.transport }})
+        run: |
+          cmake -B build/${{ matrix.name }} -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-${{ matrix.cpu }}.cmake \
+                -DEXP_TRANSPORT=${{ matrix.transport }} -DEXP_MBEDTLS_DIR=$PWD/build/mbedtls
+          cmake --build build/${{ matrix.name }} -j4
+          cmake --install build/${{ matrix.name }} --prefix build/install-${{ matrix.name }} --strip
+          ${{ matrix.cpu }}-w64-mingw32-objdump -p build/install-${{ matrix.name }}/expcat.exe | grep -E 'DLL Name|Subsystem|MajorOSystemVersion|MajorSubsystemVersion' | sort -u
+      - name: Zip
+        run: scripts/package.sh build/install-${{ matrix.name }} ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expclient-${{ matrix.name }}
+          path: build/dist/*.zip

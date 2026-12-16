@@ -1,0 +1,14 @@
+expclient legacy build (Windows 2000, XP, Vista and later): third-party parts
+=============================================================================
+
+The programs and libexpclient.a of this archive are linked with Mbed TLS 3.6.8
+(https://www.trustedfirmware.org/projects/mbed-tls/,
+https://github.com/Mbed-TLS/mbedtls), under the Apache License 2.0
+(MbedTLS-LICENSE.txt), built with config/exp_mbedtls_config.h and
+cmake/mbedtls.cmake of the client. The client itself is under MIT OR
+LGPL-2.1-or-later OR GPL-2.0-or-later.
+
+cacert.pem holds the Mozilla root certificates as extracted by the curl project
+(https://curl.se/docs/caextract.html, 2026-12-03), under the Mozilla Public
+License 2.0. Replace it with a newer one at any time, or name another file in
+the environment variable EXP_CA_FILE.
