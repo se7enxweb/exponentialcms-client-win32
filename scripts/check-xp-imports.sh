@@ -8,7 +8,7 @@ vista='GetTickCount64|InitializeSRWLock|AcquireSRWLock|ReleaseSRWLock|TryAcquire
 w2k='AddVectoredExceptionHandler|RemoveVectoredExceptionHandler|GetModuleHandleEx|getaddrinfo|freeaddrinfo|getnameinfo|GetNativeSystemInfo|IsWow64Process|AttachConsole|GetConsoleProcessList'
 fail=0
 for exe in "$@"; do
-    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3; next} dll != "" && /^[ \t]+[0-9a-f]+[ \t]+[0-9]+[ \t]+[A-Za-z_]/ {print dll ":" $3}' | sort -u)
+    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3; next} dll != "" && /^[[:space:]]+[0-9a-f]+[[:space:]]+[0-9]+[[:space:]]+[A-Za-z_]/ {print dll ":" $3}' | sort -u)
     count=$(echo "$names" | grep -c : || true)
     if [ "$count" -lt 10 ]; then
         echo "FAIL $exe: the import table was not read ($count functions)"; fail=1; continue
