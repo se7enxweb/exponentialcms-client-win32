@@ -8,8 +8,12 @@ vista='GetTickCount64|InitializeSRWLock|AcquireSRWLock|ReleaseSRWLock|TryAcquire
 w2k='AddVectoredExceptionHandler|RemoveVectoredExceptionHandler|GetModuleHandleEx|getaddrinfo|freeaddrinfo|getnameinfo|GetNativeSystemInfo|IsWow64Process|AttachConsole|GetConsoleProcessList'
 fail=0
 for exe in "$@"; do
-    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3} /^\t+[0-9a-f]+ +[0-9]+ +[A-Za-z_]/ {print dll ":" $3}' | sort -u)
-    echo "$exe: $(echo "$names" | wc -l) imports from $(echo "$names" | cut -d: -f1 | sort -u | tr '\n' ' ')"
+    names=$("$objdump" -p "$exe" | awk '/DLL Name:/ {dll=$3; next} dll != "" && /^[ \t]+[0-9a-f]+[ \t]+[0-9]+[ \t]+[A-Za-z_]/ {print dll ":" $3}' | sort -u)
+    count=$(echo "$names" | grep -c : || true)
+    if [ "$count" -lt 10 ]; then
+        echo "FAIL $exe: the import table was not read ($count functions)"; fail=1; continue
+    fi
+    echo "$exe: $count imports from $(echo "$names" | cut -d: -f1 | sort -u | tr '\n' ' ')"
     bad=$(echo "$names" | grep -E ":($vista)" || true)
     if [ -n "$bad" ]; then
         echo "FAIL $exe imports what Windows XP lacks:"; echo "$bad" | sed 's/^/  /'; fail=1
