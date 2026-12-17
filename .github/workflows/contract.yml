@@ -1,7 +1,7 @@
 name: Contract
 
 # Keeps the client generated from the kernel's current contract: daily (and on demand, with a kernel ref) it takes
-# share/api/exponential-core.openapi.json of se7enxweb/exponential, validates it as OpenAPI 3.1, regenerates the C layer
+# share/api/exponential-core.openapi.json of se7enxweb/exponential (CONTRACT, default core in scripts/), validates it as OpenAPI 3.1, regenerates the C layer
 # and opens a pull request when anything changed. A release is a tag v<version> on main (release.yml).
 
 on:

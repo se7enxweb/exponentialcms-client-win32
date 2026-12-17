@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define EXP_CLIENT_VERSION "0.0.1"
+#define EXP_CLIENT_VERSION "0.0.2"
 
 /* The product name in the User-Agent header. */
 #ifndef EXP_CLIENT_NAME
