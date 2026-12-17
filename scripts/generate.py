@@ -2,7 +2,7 @@
 """Generates the C89 layer of the Exponential C client from schema/exponential-core.openapi.json.
 
     python3 scripts/generate.py [schema] [header] [source]
-    (default: schema/exponential-core.openapi.json, include/exponential/exp_api.h, src/exp_api.c)
+    (default: schema/exponential-$CONTRACT.openapi.json with CONTRACT=core|extended, default core; include/exponential/exp_api.h, src/exp_api.c)
 
 It runs on the development host (Python 3, no packages); its output is plain C89 that every C compiler of the last
 thirty years can build, and it is committed, so building the client needs no Python. The same generator (copied from
@@ -24,10 +24,11 @@ exp_<operation_id>() that returns a decoded answer (release it with exp_free()).
 Every struct starts with raw, the JSON object it was read from. Never edit the output: change this script and run it.
 """
 import json
+import os
 import re
 import sys
 
-SCHEMA = sys.argv[1] if len(sys.argv) > 1 else "schema/exponential-core.openapi.json"
+SCHEMA = sys.argv[1] if len(sys.argv) > 1 else f"schema/exponential-{os.environ.get('CONTRACT', 'core')}.openapi.json"
 HEADER = sys.argv[2] if len(sys.argv) > 2 else "include/exponential/exp_api.h"
 SOURCE = sys.argv[3] if len(sys.argv) > 3 else "src/exp_api.c"
 

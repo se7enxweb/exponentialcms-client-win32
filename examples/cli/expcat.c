@@ -184,7 +184,8 @@ int main(int argc, char **argv)
             print_page(p);
         }
     } else if (strcmp(command, "resolve") == 0 && argc > 3) {
-        ExpContent *c = exp_resolve_path(client, argv[3], NULL, NULL);
+        /* the alias as urlAlias and as path: a kernel before the 6.0.15 contract knows only path */
+        ExpContent *c = exp_resolve_path(client, argv[3], argv[3], NULL, NULL);
         if ((answer = c) != NULL) {
             print_content(c);
         }

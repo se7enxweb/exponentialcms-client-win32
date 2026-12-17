@@ -49,14 +49,14 @@ unpack it anywhere. It holds `expcat.exe`, `ExpReader.exe`, the library (`lib/ex
 `lib/libexpclient.a` from MinGW-w64), `include/exponential/` and the example sources. The programs are linked
 statically: no Visual C++ or MinGW runtime DLLs are needed.
 
-Version 0.0.1:
+Version 0.0.2:
 
-- [expclient-0.0.1-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-x64.zip)
-- [expclient-0.0.1-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-x86.zip)
-- [expclient-0.0.1-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-win-arm64.zip)
-- [expclient-0.0.1-mingw-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-mingw-x64.zip)
-- [expclient-0.0.1-mingw-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-mingw-x86.zip)
-- [expclient-0.0.1-legacy-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.1/expclient-0.0.1-legacy-x86.zip)
+- [expclient-0.0.2-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-x64.zip)
+- [expclient-0.0.2-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-x86.zip)
+- [expclient-0.0.2-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-arm64.zip)
+- [expclient-0.0.2-mingw-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-mingw-x64.zip)
+- [expclient-0.0.2-mingw-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-mingw-x86.zip)
+- [expclient-0.0.2-legacy-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-legacy-x86.zip)
 
 The links of every version are in its release notes. A download link has the form
 `https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v<version>/<file>`: it redirects to the file of
@@ -283,7 +283,7 @@ The same contract, generated for other platforms. The contract itself is describ
 
 ## Versions
 
-The first version is 0.0.1 (`VERSION`). A version is a tag `v<version>` on `main`; a published version is never
+The first version was 0.0.1; the current one is in `VERSION`. A version is a tag `v<version>` on `main`; a published version is never
 changed or replaced.
 
 ## Licensing

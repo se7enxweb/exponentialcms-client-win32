@@ -11,8 +11,8 @@
 #endif
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,0,1,0
-PRODUCTVERSION 0,0,1,0
+FILEVERSION 0,0,2,0
+PRODUCTVERSION 0,0,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -22,10 +22,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "7x (se7enx.com)"
             VALUE "FileDescription", "ExpReader - a reader for Exponential sites"
-            VALUE "FileVersion", "0.0.1"
+            VALUE "FileVersion", "0.0.2"
             VALUE "LegalCopyright", "Exponential Foundation and 7x; MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later"
             VALUE "ProductName", "exponentialcms-client-win32"
-            VALUE "ProductVersion", "0.0.1"
+            VALUE "ProductVersion", "0.0.2"
         END
     END
     BLOCK "VarFileInfo"
