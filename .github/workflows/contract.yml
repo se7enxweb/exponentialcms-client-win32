@@ -35,10 +35,18 @@ jobs:
         run: |
           if [ -z "$(git status --porcelain)" ]; then echo "PASS the client is current"; exit 0; fi
           hash=$(python3 -c 'import json; print(json.load(open("schema/SOURCE.json"))["schemaHash"])')
-          branch="contract-$hash"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "the pull request for $hash exists"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # run by hand on another branch (a pull request that changes the generator settings): the regenerated client
+          # is committed to that branch
+          if [ "$GITHUB_REF_NAME" != main ]; then
+            git add -A
+            git commit -m "Updated: The client is generated from the kernel contract $hash"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+            exit 0
+          fi
+          branch="contract-$hash"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "the pull request for $hash exists"; exit 0; fi
           git checkout -b "$branch"
           git add -A
           git commit -m "Updated: The C layer is generated from the kernel contract $hash"
