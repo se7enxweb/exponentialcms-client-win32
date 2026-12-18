@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Generates the C89 layer of the Exponential C client from schema/exponential-core.openapi.json.
+"""Generates the C89 layer of the Exponential Win32 client from the kernel's contract.
 
-    python3 scripts/generate.py [schema] [header] [source]
-    (default: schema/exponential-$CONTRACT.openapi.json with CONTRACT=core|extended, default core; include/exponential/exp_api.h, src/exp_api.c)
+    CONTRACT=core|extended python3 scripts/generate.py [schema] [header] [source]
+    (default: schema/exponential-$CONTRACT.openapi.json with CONTRACT core, include/exponential/exp_api.h, src/exp_api.c)
 
-It runs on the development host (Python 3, no packages); its output is plain C89 that every C compiler of the last
-thirty years can build, and it is committed, so building the client needs no Python. The same generator (copied from
-exponentialcms-client-amiga) writes the Amiga, Win32 and DOS clients, so their C layers are identical.
+It runs on the development host (Python 3, no packages); its output is plain C89 that MSVC, MinGW-w64 and every other
+C compiler of the last thirty years can build, and it is committed, so building the client needs no Python. This is a
+copy of the generator of exponentialcms-client-c (libexponentialcms), the canonical one, unchanged but for this
+docstring; the C layer it writes is identical to that client's (see CORE.md there).
 
-Every object schema of the contract becomes a struct Exp<Name> and a decoder; every GET operation a function
-exp_<operation_id>() that returns a decoded answer (release it with exp_free()). The field types:
+Every object schema of the contract becomes a struct Exp<Name> and a decoder; every operation (GET, POST, PUT, PATCH
+and DELETE) a function exp_<operation_id>() that returns a decoded answer (release it with exp_free()). Its arguments,
+in this order: the path parameters, the query parameters (required first), the request body as JSON text (const char
+*body_json; NULL sends none) when the operation takes one, and the header parameters (If-None-Match: NULL sends none;
+a 304 answer returns NULL and exp_client_not_modified() says so). A query parameter is const char * (NULL: absent),
+long (EXP_UNSET: absent), int for a boolean (-1: absent), or a list as a pointer and a count (const char *const *, or
+const long *), sent comma separated. The field types:
 
     string                    const char *        NULL when null or absent (UTF-8)
     integer                   long                EXP_UNSET when null or absent
@@ -28,7 +34,9 @@ import os
 import re
 import sys
 
-SCHEMA = sys.argv[1] if len(sys.argv) > 1 else f"schema/exponential-{os.environ.get('CONTRACT', 'core')}.openapi.json"
+# CONTRACT=core|extended picks the kernel document (scripts/sync-contract.sh); default core
+CONTRACT = os.environ.get("CONTRACT", "core")
+SCHEMA = sys.argv[1] if len(sys.argv) > 1 else f"schema/exponential-{CONTRACT}.openapi.json"
 HEADER = sys.argv[2] if len(sys.argv) > 2 else "include/exponential/exp_api.h"
 SOURCE = sys.argv[3] if len(sys.argv) > 3 else "src/exp_api.c"
 
@@ -171,11 +179,35 @@ def param(p):
     return p
 
 
+METHODS = ("get", "post", "put", "patch", "delete")
+
+
+def query_arg(p):
+    """(c type, variable, generated statement) for one query parameter."""
+    sch = p.get("schema", {})
+    t = [x for x in types_of(sch) if x != "null"]
+    vname, key = snake(p["name"]), json.dumps(p["name"])
+    if t == ["array"]:
+        it = [x for x in types_of(sch.get("items", {})) if x != "null"]
+        if it == ["integer"]:
+            return [("const long *", vname), ("long ", vname + "_count")], \
+                f"exp__url_q_longs(&url, {key}, {vname}, {vname}_count);"
+        return [("const char *const *", vname), ("long ", vname + "_count")], \
+            f"exp__url_q_strs(&url, {key}, {vname}, {vname}_count);"
+    if t == ["integer"]:
+        return [("long ", vname)], f"exp__url_q_long(&url, {key}, {vname});"
+    if t == ["boolean"]:
+        return [("int ", vname)], f"exp__url_q_bool(&url, {key}, {vname});"
+    return [("const char *", vname)], f"exp__url_q_str(&url, {key}, {vname});"
+
+
 operations = []
 for path, ops in doc["paths"].items():
+    shared = ops.get("parameters", [])
     for method, o in ops.items():
-        if method != "get":
+        if method not in METHODS:
             continue
+        params = [param(x) for x in shared + o.get("parameters", [])]
         args, code = [], ["    exp__url_init(&url);"]
         pending = ""
         for piece in re.split(r"(\{[^}]+\})", path):
@@ -183,49 +215,60 @@ for path, ops in doc["paths"].items():
                 continue
             if piece.startswith("{"):
                 pname = piece[1:-1]
-                p = next(param(x) for x in o.get("parameters", []) if param(x)["name"] == pname)
+                p = next(x for x in params if x["name"] == pname and x["in"] == "path")
                 if pending:
                     code.append(f"    exp__url_add(&url, {json.dumps(pending)});")
                     pending = ""
                 if "integer" in types_of(p.get("schema", {})):
-                    args.append(("long", snake(pname), p))
+                    args.append(("long ", snake(pname)))
                     code.append(f"    exp__url_seg_long(&url, {snake(pname)});")
                 else:
-                    args.append(("const char *", snake(pname), p))
+                    args.append(("const char *", snake(pname)))
                     code.append(f"    exp__url_seg_str(&url, {snake(pname)});")
             else:
                 pending += piece
         if pending:
             code.append(f"    exp__url_add(&url, {json.dumps(pending)});")
-        required, optional = [], []
-        for p in map(param, o.get("parameters", [])):
-            if p["in"] != "query":
-                continue
-            integer = "integer" in types_of(p.get("schema", {}))
-            entry = ("long" if integer else "const char *", snake(p["name"]), p)
-            (required if p.get("required") else optional).append(entry)
-        for ctype, vname, p in required + optional:
-            fn = "exp__url_q_long" if ctype == "long" else "exp__url_q_str"
-            code.append(f"    {fn}(&url, {json.dumps(p['name'])}, {vname});")
-        args += required + optional
-        resp = o["responses"].get("200", {}).get("content", {}).get("application/json", {}).get("schema", {})
+        queries = [p for p in params if p["in"] == "query"]
+        for p in [p for p in queries if p.get("required")] + [p for p in queries if not p.get("required")]:
+            decls, stmt = query_arg(p)
+            args += decls
+            code.append("    " + stmt)
+        body = "NULL"
+        if "requestBody" in o:
+            args.append(("const char *", "body_json"))
+            body = "body_json"
+            if o["requestBody"].get("required"):
+                code.append("    if (body_json == NULL) {")
+                code.append("        url.failed = 1;")
+                code.append("    }")
+        inm = "NULL"
+        for p in params:
+            if p["in"] == "header" and p["name"].lower() == "if-none-match":
+                args.append(("const char *", "if_none_match"))
+                inm = "if_none_match"
+        ok = o.get("responses", {}).get("200", {})
+        if "$ref" in ok:
+            ok = doc["components"]["responses"][ref_name(ok["$ref"])]
+        resp = ok.get("content", {}).get("application/json", {}).get("schema", {})
         cls = target(ref_name(resp["$ref"])) if "$ref" in resp else None
         operations.append({"name": "exp_" + snake(o["operationId"]), "path": path, "args": args, "code": code,
+                           "method": method.upper(), "body": body, "inm": inm,
                            "cls": cls, "rname": f"Exp{ref_name(resp['$ref'])}" if cls else "ExpDocument",
                            "summary": comment(o.get("summary") or o["operationId"]), "id": o["operationId"]})
 
 
 def signature(op):
     parts = ["ExpClient *client"]
-    for ctype, vname, _ in op["args"]:
-        parts.append(f"{ctype}{vname}" if ctype.endswith("*") else f"{ctype} {vname}")
+    for ctype, vname in op["args"]:
+        parts.append(f"{ctype}{vname}")
     return f"{op['rname']} *{op['name']}({', '.join(parts)})"
 
 
 H = ["/*",
      " * exp_api.h - the value types and operations of the Exponential content REST API (/api/content/v1).",
      " *",
-     f" * Generated by scripts/generate.py from schema/exponential-core.openapi.json (OpenAPI {doc['openapi']},",
+     f" * Generated by scripts/generate.py from {SCHEMA} (OpenAPI {doc['openapi']},",
      f" * schema {schema_hash}); do not edit. Include exponential/exp_client.h, which includes this file.",
      " *",
      " * " + SPDX,
@@ -252,16 +295,17 @@ for st in structs:
     H.append("};")
     H.append("")
 H.append("/* The operations: NULL on a failure (exp_client_error() says why); release an answer with exp_free().")
-H.append(" * Pass NULL for an optional string and EXP_UNSET for an optional integer. */")
+H.append(" * Pass NULL for an optional string, EXP_UNSET for an optional integer, -1 for an optional boolean, NULL and 0")
+H.append(" * for an optional list. body_json is the request body as JSON text; if_none_match an ETag from exp_client_etag(). */")
 for op in operations:
-    H.append(f"/* {op['summary']} GET {op['path']} ({op['id']}) */")
+    H.append(f"/* {op['summary']} {op['method']} {op['path']} ({op['id']}) */")
     H.append(signature(op) + ";")
 H += ["", "#ifdef __cplusplus", "}", "#endif", "", "#endif", ""]
 
 C = ["/*",
      " * exp_api.c - decoders and operations of the Exponential content REST API.",
      " *",
-     f" * Generated by scripts/generate.py from schema/exponential-core.openapi.json (schema {schema_hash}); do not edit.",
+     f" * Generated by scripts/generate.py from {SCHEMA} (schema {schema_hash}); do not edit.",
      " *",
      " * " + SPDX,
      " */",
@@ -305,7 +349,7 @@ for op in operations:
     C.append(f"    {op['rname']} *answer;")
     C.append("")
     C += op["code"]
-    C.append("    root = exp__get(client, &url, &arena);")
+    C.append(f"    root = exp__call(client, {json.dumps(op['method'])}, &url, {op['body']}, {op['inm']}, &arena);")
     C.append("    exp__url_free(&url);")
     C.append("    if (root == NULL) {")
     C.append("        return NULL;")

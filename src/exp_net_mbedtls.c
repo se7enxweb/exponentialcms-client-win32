@@ -3,8 +3,9 @@
  * for Windows 2000, XP and Vista, whose own TLS stacks are too old), Watt-32 sockets on DOS. EXP_NO_TLS leaves
  * Mbed TLS out (plain http:// only). The same file is in exponentialcms-client-win32 and exponentialcms-client-dos.
  *
- * Mbed TLS brings no root certificates: the first https:// request reads them from the file named by the environment
- * variable EXP_CA_FILE, else from cacert.pem next to the program (Windows) or in the current directory (DOS).
+ * Mbed TLS brings no root certificates: the first https:// request reads them from the PEM text of
+ * exp_net_set_ca_pem(), else the file of exp_net_set_ca_file(), else the file named by the environment variable
+ * EXP_CA_FILE, else cacert.pem next to the program (Windows) or in the current directory (DOS).
  *
  * SPDX-FileCopyrightText: 2026 7x (se7enx.com), Exponential Foundation and 7x
  * SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
@@ -58,6 +59,10 @@ struct ExpConn {
 
 static int net_open = 0;
 static char net_error[200] = "";
+#ifndef EXP_NO_TLS
+static char *ca_path = NULL;              /* exp_net_set_ca_file() */
+static const char *ca_text = NULL;        /* exp_net_set_ca_pem() */
+#endif
 
 #ifndef EXP_NO_TLS
 static int tls_ready = 0;                 /* the generator is seeded */
@@ -117,6 +122,8 @@ void exp_net_close(void)
         mbedtls_psa_crypto_free();
     }
     conf_ready[0] = conf_ready[1] = roots_loaded = tls_ready = 0;
+    free(ca_path);
+    ca_path = NULL;
 #endif
 #if defined(_WIN32)
     WSACleanup();
@@ -127,6 +134,47 @@ void exp_net_close(void)
 const char *exp_net_error(void)
 {
     return net_error;
+}
+
+const char *exp_net_transport(void)
+{
+#ifdef EXP_NO_TLS
+    return "plain";
+#else
+    return "mbedtls";
+#endif
+}
+
+int exp_net_set_ca_file(const char *path)
+{
+#ifdef EXP_NO_TLS
+    (void) path;
+    return 0;
+#else
+    char *copy = NULL;
+
+    if (path != NULL) {
+        copy = (char *) malloc(strlen(path) + 1);
+        if (copy == NULL) {
+            return 0;
+        }
+        strcpy(copy, path);
+    }
+    free(ca_path);
+    ca_path = copy;
+    return 1;
+#endif
+}
+
+int exp_net_set_ca_pem(const char *pem)
+{
+#ifdef EXP_NO_TLS
+    (void) pem;
+    return 0;
+#else
+    ca_text = pem;
+    return 1;
+#endif
 }
 
 #ifndef EXP_NO_TLS
@@ -141,7 +189,8 @@ static void tls_message(const char *what, int rc, char *error, int error_size)
     error[error_size - 1] = '\0';
 }
 
-/* The root certificate file: EXP_CA_FILE, else cacert.pem beside the program (Windows) or here (DOS). */
+/* The root certificate file: exp_net_set_ca_file(), EXP_CA_FILE, else cacert.pem beside the program (Windows) or
+ * here (DOS). */
 static const char *ca_file(char *buffer, int size)
 {
     const char *env = getenv("EXP_CA_FILE");
@@ -150,6 +199,9 @@ static const char *ca_file(char *buffer, int size)
     DWORD n;
 #endif
 
+    if (ca_path != NULL) {
+        return ca_path;
+    }
     if (env != NULL && env[0] != '\0') {
         return env;
     }
@@ -189,7 +241,7 @@ static mbedtls_ssl_config *config(int verify, char *error, int error_size)
 {
     static const char personal[] = "exponentialcms-client";
     char path[300], what[260];
-    const char *file;
+    const char *file = NULL;
     int rc;
 
     verify = verify ? 1 : 0;
@@ -215,10 +267,15 @@ static mbedtls_ssl_config *config(int verify, char *error, int error_size)
     }
     if (verify && !roots_loaded) {
         mbedtls_x509_crt_init(&roots);
-        file = ca_file(path, (int) sizeof(path));
-        rc = mbedtls_x509_crt_parse_file(&roots, file);
+        if (ca_text != NULL) {
+            rc = mbedtls_x509_crt_parse(&roots, (const unsigned char *) ca_text, strlen(ca_text) + 1);
+        } else {
+            file = ca_file(path, (int) sizeof(path));
+            rc = mbedtls_x509_crt_parse_file(&roots, file);
+        }
         if (rc < 0 || roots.version == 0) {
-            sprintf(what, "TLS: no root certificates in %.180s (set EXP_CA_FILE)", file);
+            sprintf(what, "TLS: no root certificates in %.160s (exp_net_set_ca_file() or EXP_CA_FILE)",
+                    ca_text != NULL ? "the PEM text" : file);
             tls_message(what, rc < 0 ? rc : MBEDTLS_ERR_X509_FILE_IO_ERROR, error, error_size);
             mbedtls_x509_crt_free(&roots);
             return NULL;

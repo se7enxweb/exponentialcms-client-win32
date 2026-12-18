@@ -245,7 +245,7 @@ static DWORD WINAPI worker(LPVOID arg)
         r->location = job->location;
         r->kind = job->kind;
         r->page = exp_list_children(job->client, job->location, NULL, NULL, 200, EXP_UNSET, NULL, NULL, NULL, NULL,
-                                    EXP_UNSET);
+                                    EXP_UNSET, NULL);
         if (r->page == NULL) {
             strncpy(r->error, exp_client_error(job->client), sizeof(r->error) - 1);
         }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="se7enx.Exponential.ExpReader" version="0.0.2.0"/>
+  <assemblyIdentity type="win32" name="se7enx.Exponential.ExpReader" version="0.0.3.0"/>
   <description>ExpReader - a reader for Exponential sites</description>
   <dependency>
     <dependentAssembly>

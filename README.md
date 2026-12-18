@@ -9,8 +9,8 @@ It is generated from the kernel's headless contract: the OpenAPI 3.1 document ev
 `/api/openapi.json` and the kernel keeps as `share/api/exponential-core.openapi.json` (copied to `schema/`, with
 its source commit and schema hash in `schema/SOURCE.json`). `scripts/generate.py` writes the C layer,
 `include/exponential/exp_api.h` and `src/exp_api.c`: a struct and a decoder per object schema, a function per
-operation. The portable core (the JSON parser, the HTTP/1.1 client, the generator) is the one of the
-[Amiga client](https://github.com/se7enxweb/exponentialcms-client-amiga), copied rather than shared (see
+operation. The portable core (the JSON parser, the HTTP/1.1 client, the generator) is the canonical one of the
+[C client](https://github.com/se7enxweb/exponentialcms-client-c), copied rather than shared (see
 [The shared core](#the-shared-core)); the transports are written for Windows.
 
 ## Builds and TLS
@@ -49,14 +49,14 @@ unpack it anywhere. It holds `expcat.exe`, `ExpReader.exe`, the library (`lib/ex
 `lib/libexpclient.a` from MinGW-w64), `include/exponential/` and the example sources. The programs are linked
 statically: no Visual C++ or MinGW runtime DLLs are needed.
 
-Version 0.0.2:
+Version 0.0.3:
 
-- [expclient-0.0.2-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-x64.zip)
-- [expclient-0.0.2-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-x86.zip)
-- [expclient-0.0.2-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-win-arm64.zip)
-- [expclient-0.0.2-mingw-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-mingw-x64.zip)
-- [expclient-0.0.2-mingw-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-mingw-x86.zip)
-- [expclient-0.0.2-legacy-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.2/expclient-0.0.2-legacy-x86.zip)
+- [expclient-0.0.3-win-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-win-x64.zip)
+- [expclient-0.0.3-win-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-win-x86.zip)
+- [expclient-0.0.3-win-arm64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-win-arm64.zip)
+- [expclient-0.0.3-mingw-x64.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-mingw-x64.zip)
+- [expclient-0.0.3-mingw-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-mingw-x86.zip)
+- [expclient-0.0.3-legacy-x86.zip](https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v0.0.3/expclient-0.0.3-legacy-x86.zip)
 
 The links of every version are in its release notes. A download link has the form
 `https://exponential.gateway.scarf.sh/exponentialcms-client-win32/v<version>/<file>`: it redirects to the file of
@@ -94,7 +94,7 @@ int main(void)
 
     if (!exp_net_open()) { printf("%s\n", exp_net_error()); return 1; }
     client = exp_client_new("https://www.example.com");
-    page = exp_list_children(client, 2, NULL, NULL, 10, EXP_UNSET, NULL, NULL, NULL, NULL, EXP_UNSET);
+    page = exp_list_children(client, 2, NULL, NULL, 10, EXP_UNSET, NULL, NULL, NULL, NULL, EXP_UNSET, NULL);
     if (page == NULL) {
         printf("%s\n", exp_client_error(client));
     } else {
@@ -115,17 +115,34 @@ i686-w64-mingw32-gcc -Iinclude prog.c -Llib -lexpclient -lexpmbedtls -lws2_32 -l
 
 - Every operation returns one block of memory (`exp_free()` releases the answer and everything it points to) or
   NULL; `exp_client_error()` says why (the network, TLS, the HTTP status with the problem's title, the JSON).
-- Optional parameters: `NULL` for a string, `EXP_UNSET` for an integer. A null or absent field reads as `NULL`,
-  `EXP_UNSET`, `-1` (booleans) or `has_<field> == 0` (numbers).
+- Optional parameters: `NULL` for a string, `EXP_UNSET` for an integer, `-1` for a boolean, `NULL` and `0` for a
+  list (a pointer and a count, sent comma separated). A null or absent field reads as `NULL`, `EXP_UNSET`, `-1`
+  (booleans) or `has_<field> == 0` (numbers).
+- Every cacheable GET takes `if_none_match` as its last argument (`NULL`: not sent). Pass the ETag of an earlier
+  answer (`exp_client_etag()`): when nothing changed, the operation returns NULL and `exp_client_not_modified()` is 1.
+- The write operations (POST, PUT, PATCH, DELETE) take their request body as JSON text, `const char *body_json`,
+  sent as is with `Content-Type: application/json` (NULL sends no body). The answer is decoded like a GET answer:
+
+  ```c
+  ExpEditorialVersion *draft = exp_editorial_drafts_create(client, 90, "{\"fromVersion\":3,\"language\":\"eng-GB\"}");
+  ```
+
+- An error answer is an RFC 9457 problem: `exp_client_problem()` has its `type`, `title`, `status`, `detail`,
+  `code` and `request_id` until the next request.
 - Strings are UTF-8 as the server sends them; convert with `MultiByteToWideChar(CP_UTF8, ...)` for the W functions.
 - A content's `fields` depend on its class and stay JSON (`const ExpJson *`): `exp_json_get()`,
   `exp_json_string()` and the other readers of `exp_json.h` walk them. A rich text field has `text` and `html`.
 - `exp_client_served_schema()` is the server's `X-Exponential-Schema`; when it differs from `EXP_SCHEMA_HASH`, the
   site serves a newer contract and the client can be regenerated.
 - One `ExpClient` is used by one thread at a time; separate clients may run in parallel.
-- The operations: `exp_get_version`, `exp_get_content`, `exp_get_content_by_remote_id`, `exp_get_location`,
-  `exp_list_children`, `exp_search`, `exp_resolve_path`, `exp_list_classes`, `exp_get_class`,
-  `exp_get_open_api_document`, and `exp_client_get()` for any other path.
+- The operations are every operation of the core contract, one function each (`exp_api.h` lists them with their
+  method and path): the read API (`exp_get_version`, `exp_get_content`, `exp_get_location`, `exp_list_children`,
+  `exp_search`, `exp_resolve_path` ...) and the editorial, media and access sets (drafts, versions, locks,
+  locations, translations, approval, scheduling, preview tokens, uploads, focal points, access checks).
+  `exp_resolve()` resolves an alias, sent as `urlAlias` and as the deprecated `path`; `exp_client_get()` and
+  `exp_client_request()` reach any other path.
+- `exp_net_set_ca_file()` and `exp_net_set_ca_pem()` give the legacy build its root certificates from a file or
+  from PEM text; with WinHTTP the system's store is used and both return 0.
 
 ## Build
 
@@ -146,19 +163,23 @@ cmake -B build/legacy -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-i686.cmake \
 ## How it is tested
 
 On GitHub-hosted runners only; nothing runs on a server of ours. On Windows, MSVC builds x64, x86 and ARM64 and runs
-the decoder test (x64 and x86); on Linux, MinGW-w64 cross-compiles the x86 and x64 WinHTTP builds and the legacy
-build, the portable core is checked as strict C89 (`-std=c89 -pedantic-errors`), and the JSON parser and the
-generated decoders read fixtures of the contract. Nothing talks to a live site in CI.
+(x64 and x86) the decoder test and a WinHTTP test against a Winsock mock server on 127.0.0.1: a POST with a JSON
+body (method, `Content-Type`, `Content-Length` and body checked), a POST without one, a DELETE, If-None-Match, the
+ETag and 304, and 403 and 404 problems. On Linux, MinGW-w64 cross-compiles the x86 and x64 WinHTTP builds and the
+legacy build, the portable core is checked as strict C89 (`-std=c89 -pedantic-errors`), the JSON parser and the
+generated decoders read fixtures of the contract, and the core's HTTP/1.1 (the socket path of the legacy build)
+talks to a mock server in memory with the same checks and more. Nothing talks to a live site in CI.
 
 ## The shared core
 
 `src/exp_json.c`, `src/exp_client.c`, `src/exp_internal.h`, `include/exponential/exp_json.h` and
-`scripts/generate.py` are copies of the Amiga client's (its tag v0.0.1), and `src/exp_api.c` and
-`include/exponential/exp_api.h` are what the same generator writes, byte for byte. The copies differ in two places
-only: `EXP_CLIENT_NAME` in the User-Agent, and `EXP_NATIVE_HTTP`, which lets a transport that speaks HTTP itself
-(WinHTTP) do the whole exchange instead of a socket. A separate core repository was not made: the Amiga client is
-released, and moving its files would have meant a new Amiga version for no change on the Amiga. When the core
-changes, it changes in all three clients (Amiga, Win32, DOS); `src/exp_net_mbedtls.c`, `src/exp_seed.c` and
+`scripts/generate.py` are copies of the canonical core in
+[exponentialcms-client-c](https://github.com/se7enxweb/exponentialcms-client-c) (its tag v0.0.2; its `CORE.md`
+lists what a copy takes), changed only in their comments, and `src/exp_api.c` and `include/exponential/exp_api.h`
+are what the same generator writes, byte for byte. `include/exponential/exp_client.h` is that client's with this
+client's text and `EXP_CLIENT_NAME`. `EXP_NATIVE_HTTP` lets a transport that speaks HTTP itself (WinHTTP) do the
+whole exchange instead of a socket: `src/exp_net_winhttp.c` sends the method, the JSON body and If-None-Match and
+hands back the ETag. The Amiga and DOS clients carry the same copies; `src/exp_net_mbedtls.c`, `src/exp_seed.c` and
 `config/exp_mbedtls_config.h` are shared the same way with the DOS client.
 
 ## The contract, and your own classes

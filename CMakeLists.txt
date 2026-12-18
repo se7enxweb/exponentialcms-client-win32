@@ -22,7 +22,7 @@ set(EXP_TRANSPORT "winhttp" CACHE STRING "winhttp, mbedtls or plain")
 set_property(CACHE EXP_TRANSPORT PROPERTY STRINGS winhttp mbedtls plain)
 set(EXP_MBEDTLS_DIR "" CACHE PATH "the Mbed TLS source tree (EXP_TRANSPORT=mbedtls)")
 option(EXP_BUILD_EXAMPLES "expcat and ExpReader" ON)
-option(EXP_BUILD_TESTS "the decoder test" ON)
+option(EXP_BUILD_TESTS "the decoder test and the mock server tests" ON)
 
 set(EXP_CORE src/exp_json.c src/exp_client.c src/exp_api.c)
 
@@ -46,6 +46,12 @@ if(NOT WIN32)
     target_include_directories(test_decode PRIVATE src)
     target_link_libraries(test_decode PRIVATE expclient)
     add_test(NAME decode COMMAND test_decode WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    # the core's HTTP/1.1 against a mock server in memory (the test is the transport): GET, POST with a JSON body,
+    # If-None-Match and 304, problems
+    add_executable(test_http tests/test_http.c ${EXP_CORE})
+    target_include_directories(test_http PRIVATE include src)
+    target_compile_options(test_http PRIVATE -Werror)
+    add_test(NAME http COMMAND test_http WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     # the portable core and the CLI as strict C89 (the transports use Windows headers that are not)
     add_custom_target(c89 ALL
       COMMAND ${CMAKE_C_COMPILER} -std=c89 -pedantic-errors -Wall -Wextra -Wno-unused-parameter
@@ -129,6 +135,15 @@ if(EXP_BUILD_TESTS)
     target_link_options(test_decode PRIVATE ${EXP_STATIC_LINK})
   endif()
   add_test(NAME decode COMMAND test_decode WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  if(EXP_TRANSPORT STREQUAL "winhttp")
+    # WinHTTP against a Winsock mock server on 127.0.0.1: the method, the JSON body, If-None-Match, the ETag, problems
+    add_executable(test_winhttp tests/test_winhttp.c)
+    target_link_libraries(test_winhttp PRIVATE expclient ws2_32)
+    if(MINGW)
+      target_link_options(test_winhttp PRIVATE ${EXP_STATIC_LINK})
+    endif()
+    add_test(NAME winhttp COMMAND test_winhttp WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 endif()
 
 install(TARGETS expclient ARCHIVE DESTINATION lib)
