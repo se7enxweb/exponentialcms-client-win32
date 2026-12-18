@@ -1,9 +1,11 @@
 /*
- * exp_client.c - the client: base URL, requests over HTTP/1.1, answers, readers for the generated decoders (C89).
+ * exp_client.c - the client: base URL, requests over HTTP/1.1 (GET, POST, PUT, PATCH, DELETE with a JSON body,
+ * If-None-Match and 304), answers and problems, readers for the generated decoders (C89).
  *
- * Copied from exponentialcms-client-amiga (the portable core: this file, exp_json.c, exp_internal.h and the
- * generator); the only changes are EXP_CLIENT_NAME in the User-Agent and EXP_NATIVE_HTTP, which hands the whole
- * exchange to a transport that speaks HTTP itself (WinHTTP) instead of a socket.
+ * A copy of the portable core of the Exponential C clients (this file, exp_json.c, exp_internal.h and the
+ * generator), unchanged but for this comment; the canonical copy is in exponentialcms-client-c (libexponentialcms),
+ * see its CORE.md. EXP_NATIVE_HTTP hands the whole exchange to a transport that speaks HTTP itself
+ * (WinHTTP) instead of a socket.
  *
  * SPDX-FileCopyrightText: 2026 7x (se7enx.com), Exponential Foundation and 7x
  * SPDX-License-Identifier: MIT OR LGPL-2.1-or-later OR GPL-2.0-or-later
@@ -28,6 +30,10 @@ struct ExpClient {
     char *siteaccess;
     int status;
     char served_schema[64];
+    char etag[256];
+    int not_modified;
+    ExpArena *problem_arena;
+    ExpProblem *problem;
     char error[256];
 };
 
@@ -129,6 +135,9 @@ ExpClient *exp_client_new(const char *base_url)
 void exp_client_free(ExpClient *client)
 {
     if (client != NULL) {
+        if (client->problem_arena != NULL) {
+            exp_arena_free(client->problem_arena);
+        }
         free(client->api_key);
         free(client->siteaccess);
         free(client);
@@ -170,6 +179,21 @@ int exp_client_status(const ExpClient *client)
 const char *exp_client_served_schema(const ExpClient *client)
 {
     return client->served_schema;
+}
+
+const char *exp_client_etag(const ExpClient *client)
+{
+    return client->etag;
+}
+
+int exp_client_not_modified(const ExpClient *client)
+{
+    return client->not_modified;
+}
+
+const struct ExpProblem *exp_client_problem(const ExpClient *client)
+{
+    return client->problem;
 }
 
 void exp__set_error(ExpClient *client, const char *message)
@@ -302,6 +326,53 @@ void exp__url_q_long(ExpUrl *url, const char *name, long value)
     exp__url_q_str(url, name, buf);
 }
 
+void exp__url_q_bool(ExpUrl *url, const char *name, int value)
+{
+    if (value == -1) {
+        return;
+    }
+    exp__url_q_str(url, name, value ? "true" : "false");
+}
+
+void exp__url_q_strs(ExpUrl *url, const char *name, const char *const *values, long count)
+{
+    long i;
+
+    if (values == NULL || count <= 0) {
+        return;
+    }
+    exp__url_add(url, url->has_query ? "&" : "?");
+    url->has_query = 1;
+    exp__url_add(url, name);
+    exp__url_add(url, "=");
+    for (i = 0; i < count; i++) {
+        if (i > 0) {
+            exp__url_add(url, ",");
+        }
+        if (values[i] != NULL) {
+            url_escape(url, values[i]);
+        }
+    }
+}
+
+void exp__url_q_longs(ExpUrl *url, const char *name, const long *values, long count)
+{
+    char buf[24];
+    long i;
+
+    if (values == NULL || count <= 0) {
+        return;
+    }
+    exp__url_add(url, url->has_query ? "&" : "?");
+    url->has_query = 1;
+    exp__url_add(url, name);
+    exp__url_add(url, "=");
+    for (i = 0; i < count; i++) {
+        sprintf(buf, i > 0 ? ",%ld" : "%ld", values[i]);
+        exp__url_add(url, buf);
+    }
+}
+
 void exp__url_free(ExpUrl *url)
 {
     free(url->s);
@@ -312,15 +383,17 @@ void exp__url_free(ExpUrl *url)
 
 #ifdef EXP_NATIVE_HTTP
 
-/* One GET through the transport's own HTTP stack (exp__http_native); the body in a new buffer, or NULL. */
-static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
+/* One request through the transport's own HTTP stack (exp__http_native); the body in a new buffer, or NULL. */
+static char *http_call(ExpClient *c, const char *method, const char *path, const char *body,
+                       const char *if_none_match, unsigned long *body_len)
 {
     ExpHttpRequest r;
-    char *full, *body;
+    char *full, *answer;
     char agent[64];
 
     c->status = 0;
     c->served_schema[0] = '\0';
+    c->etag[0] = '\0';
     c->error[0] = '\0';
     full = (char *) malloc(strlen(c->base_path) + strlen(path) + 1);
     if (full == NULL) {
@@ -330,6 +403,7 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
     strcpy(full, c->base_path);
     strcat(full, path);
     sprintf(agent, "%s/%s", EXP_CLIENT_NAME, EXP_CLIENT_VERSION);
+    r.method = method;
     r.host = c->host;
     r.port = c->port;
     r.tls = c->tls;
@@ -339,10 +413,15 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
     r.api_key = c->api_key;
     r.siteaccess = c->siteaccess;
     r.user_agent = agent;
-    body = exp__http_native(&r, body_len, &c->status, c->served_schema, (int) sizeof(c->served_schema),
-                            c->error, (int) sizeof(c->error));
+    r.body = body;
+    r.body_len = body != NULL ? (unsigned long) strlen(body) : 0UL;
+    r.if_none_match = if_none_match;
+    r.etag = c->etag;
+    r.etag_size = (int) sizeof(c->etag);
+    answer = exp__http_native(&r, body_len, &c->status, c->served_schema, (int) sizeof(c->served_schema),
+                              c->error, (int) sizeof(c->error));
     free(full);
-    return body;
+    return answer;
 }
 
 #else
@@ -433,8 +512,9 @@ static long dechunk(char *body, unsigned long len)
     }
 }
 
-/* One GET; the body of the answer (any status) in a new buffer the caller frees, or NULL with the error set. */
-static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
+/* One request; the body of the answer (any status) in a new buffer the caller frees, or NULL with the error set. */
+static char *http_call(ExpClient *c, const char *method, const char *path, const char *request_body,
+                       const char *if_none_match, unsigned long *body_len)
 {
     ExpConn *conn;
     ExpBuf req, resp;
@@ -449,9 +529,10 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
     memset(&resp, 0, sizeof(resp));
     c->status = 0;
     c->served_schema[0] = '\0';
+    c->etag[0] = '\0';
     c->error[0] = '\0';
 
-    sprintf(line, "GET %.200s", c->base_path);
+    sprintf(line, "%.10s %.200s", method, c->base_path);
     if (!buf_put(&req, line, (unsigned long) strlen(line)) || !buf_put(&req, path, (unsigned long) strlen(path))) {
         exp__set_error(c, "out of memory");
         free(req.data);
@@ -476,7 +557,20 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
         buf_put(&req, c->siteaccess, (unsigned long) strlen(c->siteaccess));
         buf_put(&req, "\r\n", 2);
     }
-    if (!buf_put(&req, "\r\n", 2)) {
+    if (if_none_match != NULL) {
+        buf_put(&req, "If-None-Match: ", 15);
+        buf_put(&req, if_none_match, (unsigned long) strlen(if_none_match));
+        buf_put(&req, "\r\n", 2);
+    }
+    if (request_body != NULL) {
+        sprintf(line, "Content-Type: application/json\r\nContent-Length: %lu\r\n",
+                (unsigned long) strlen(request_body));
+        buf_put(&req, line, (unsigned long) strlen(line));
+    } else if (strcmp(method, "GET") != 0) {
+        buf_put(&req, "Content-Length: 0\r\n", 19);
+    }
+    if (!buf_put(&req, "\r\n", 2) || (request_body != NULL
+                                        && !buf_put(&req, request_body, (unsigned long) strlen(request_body)))) {
         exp__set_error(c, "out of memory");
         free(req.data);
         return NULL;
@@ -528,6 +622,9 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
         if (header_is(p, "X-Exponential-Schema")) {
             strncpy(c->served_schema, header_value(p), sizeof(c->served_schema) - 1);
             c->served_schema[sizeof(c->served_schema) - 1] = '\0';
+        } else if (header_is(p, "ETag")) {
+            strncpy(c->etag, header_value(p), sizeof(c->etag) - 1);
+            c->etag[sizeof(c->etag) - 1] = '\0';
         } else if (header_is(p, "Transfer-Encoding") && strstr(header_value(p), "chunked") != NULL) {
             chunked = 1;
         }
@@ -553,39 +650,63 @@ static char *http_get(ExpClient *c, const char *path, unsigned long *body_len)
 
 #endif
 
-const ExpJson *exp__get(ExpClient *client, ExpUrl *url, ExpArena **arena)
+const ExpJson *exp__call(ExpClient *client, const char *method, ExpUrl *url, const char *body,
+                         const char *if_none_match, ExpArena **arena)
 {
-    char *body;
+    char *answer;
     unsigned long len = 0;
     const ExpJson *root;
     char message[200];
     const char *title, *detail;
 
     *arena = NULL;
+    client->not_modified = 0;
+    client->problem = NULL;
+    if (client->problem_arena != NULL) {
+        exp_arena_free(client->problem_arena);
+        client->problem_arena = NULL;
+    }
     if (url->failed) {
+        client->status = 0;
         exp__set_error(client, "out of memory, or a required parameter is missing");
         return NULL;
     }
-    body = http_get(client, url->s, &len);
-    if (body == NULL) {
+    answer = http_call(client, method, url->s, body, if_none_match, &len);
+    if (answer == NULL) {
+        return NULL;
+    }
+    if (client->status == 304) {
+        /* If-None-Match: the copy the caller has is current */
+        free(answer);
+        client->not_modified = 1;
+        exp__set_error(client, "HTTP 304: not modified");
         return NULL;
     }
     *arena = exp_arena_new();
     if (*arena == NULL) {
         exp__set_error(client, "out of memory");
-        free(body);
+        free(answer);
         return NULL;
     }
-    root = exp_json_parse(*arena, body, len, message, (int) sizeof(message));
-    free(body);
+    root = exp_json_parse(*arena, answer, len, message, (int) sizeof(message));
+    free(answer);
     if (client->status < 200 || client->status >= 300) {
-        /* an RFC 9457 problem: its title and detail are the message */
+        /* an RFC 9457 problem: its title and detail are the message, and exp_client_problem() has all of it */
         title = exp__str(root, "title");
         detail = exp__str(root, "detail");
         sprintf(message, "HTTP %d%s%.80s%s%.100s", client->status, title != NULL ? ": " : "", title != NULL ? title : "",
                 detail != NULL ? " - " : "", detail != NULL ? detail : "");
         exp__set_error(client, message);
-        exp_arena_free(*arena);
+        if (root != NULL && root->type == EXP_JSON_OBJECT) {
+            client->problem_arena = *arena;
+            client->problem = (ExpProblem *) exp__dec_problem(*arena, root);
+            if (client->problem == NULL) {
+                client->problem_arena = NULL;
+                exp_arena_free(*arena);
+            }
+        } else {
+            exp_arena_free(*arena);
+        }
         *arena = NULL;
         return NULL;
     }
@@ -598,7 +719,24 @@ const ExpJson *exp__get(ExpClient *client, ExpUrl *url, ExpArena **arena)
     return root;
 }
 
+const ExpJson *exp__get(ExpClient *client, ExpUrl *url, ExpArena **arena)
+{
+    return exp__call(client, "GET", url, NULL, NULL, arena);
+}
+
 ExpDocument *exp_client_get(ExpClient *client, const char *path_and_query)
+{
+    return exp_client_request(client, "GET", path_and_query, NULL);
+}
+
+ExpContent *exp_resolve(ExpClient *client, const char *alias, const char *lang, const char *image_aliases)
+{
+    /* urlAlias for a current kernel, path for one before the 6.0.15 contract (urlAlias wins when both are sent) */
+    return exp_resolve_path(client, alias, alias, lang, image_aliases, NULL);
+}
+
+ExpDocument *exp_client_request(ExpClient *client, const char *method, const char *path_and_query,
+                                const char *body_json)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -607,7 +745,7 @@ ExpDocument *exp_client_get(ExpClient *client, const char *path_and_query)
 
     exp__url_init(&url);
     exp__url_add(&url, path_and_query);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, method, &url, body_json, NULL, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;

@@ -160,32 +160,32 @@ int main(int argc, char **argv)
     command = argv[2];
 
     if (strcmp(command, "version") == 0) {
-        ExpVersion *v = exp_get_version(client);
+        ExpVersion *v = exp_get_version(client, NULL);
         if ((answer = v) != NULL) {
             say("kernel %s, API %ld, siteaccess %s, %ld classes\n", out(v->kernel), v->api, out(v->siteaccess), v->classes);
             say("contract %s (this client: %s)\n", out(v->schema_hash), EXP_SCHEMA_HASH);
         }
     } else if ((strcmp(command, "content") == 0 || strcmp(command, "location") == 0) && argc > 3) {
-        ExpContent *c = command[0] == 'c' ? exp_get_content(client, atol(argv[3]), NULL, NULL)
-                                          : exp_get_location(client, atol(argv[3]), NULL, NULL);
+        ExpContent *c = command[0] == 'c' ? exp_get_content(client, atol(argv[3]), NULL, NULL, NULL)
+                                          : exp_get_location(client, atol(argv[3]), NULL, NULL, NULL);
         if ((answer = c) != NULL) {
             print_content(c);
         }
     } else if (strcmp(command, "children") == 0 && argc > 3) {
         ExpContentPage *p = exp_list_children(client, atol(argv[3]), NULL, NULL, argc > 4 ? atol(argv[4]) : 25,
-                                              EXP_UNSET, NULL, NULL, NULL, NULL, EXP_UNSET);
+                                              EXP_UNSET, NULL, NULL, NULL, NULL, EXP_UNSET, NULL);
         if ((answer = p) != NULL) {
             print_page(p);
         }
     } else if (strcmp(command, "search") == 0 && argc > 3) {
         ExpContentPage *p = exp_search(client, argv[3], NULL, EXP_UNSET, NULL, NULL, argc > 4 ? atol(argv[4]) : 25,
-                                       EXP_UNSET, NULL);
+                                       EXP_UNSET, NULL, NULL);
         if ((answer = p) != NULL) {
             print_page(p);
         }
     } else if (strcmp(command, "resolve") == 0 && argc > 3) {
         /* the alias as urlAlias and as path: a kernel before the 6.0.15 contract knows only path */
-        ExpContent *c = exp_resolve_path(client, argv[3], argv[3], NULL, NULL);
+        ExpContent *c = exp_resolve_path(client, argv[3], argv[3], NULL, NULL, NULL);
         if ((answer = c) != NULL) {
             print_content(c);
         }

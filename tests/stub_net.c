@@ -22,6 +22,23 @@ const char *exp_net_error(void)
     return "";
 }
 
+const char *exp_net_transport(void)
+{
+    return "stub";
+}
+
+int exp_net_set_ca_file(const char *path)
+{
+    (void) path;
+    return 0;
+}
+
+int exp_net_set_ca_pem(const char *pem)
+{
+    (void) pem;
+    return 0;
+}
+
 ExpConn *exp__conn_open(const char *host, unsigned short port, int tls, int verify, int timeout,
                         char *error, int error_size)
 {
@@ -54,4 +71,17 @@ long exp__conn_read(ExpConn *conn, char *buffer, long size)
 void exp__conn_close(ExpConn *conn)
 {
     (void) conn;
+}
+
+char *exp__http_native(const ExpHttpRequest *request, unsigned long *body_len, int *status,
+                       char *served_schema, int schema_size, char *error, int error_size)
+{
+    (void) request;
+    (void) body_len;
+    (void) served_schema;
+    (void) schema_size;
+    *status = 0;
+    strncpy(error, "the test transport does not connect", (size_t) error_size - 1);
+    error[error_size - 1] = '\0';
+    return NULL;
 }
