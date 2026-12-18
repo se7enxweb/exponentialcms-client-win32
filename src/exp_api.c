@@ -2160,7 +2160,7 @@ void *exp__dec_version_graphql(ExpArena *a, const ExpJson *o)
     return s;
 }
 
-ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const char *node_ids)
+ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const long *node_ids, long node_ids_count, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2169,8 +2169,8 @@ ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const char *no
 
     exp__url_init(&url);
     exp__url_add(&url, "/access/capabilities");
-    exp__url_q_str(&url, "nodeIds", node_ids);
-    root = exp__get(client, &url, &arena);
+    exp__url_q_longs(&url, "nodeIds", node_ids, node_ids_count);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2190,7 +2190,7 @@ ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const char *no
     return answer;
 }
 
-ExpAccessChecks *exp_access_check(ExpClient *client, const char *functions)
+ExpAccessChecks *exp_access_check(ExpClient *client, const char *const *functions, long functions_count, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2199,8 +2199,8 @@ ExpAccessChecks *exp_access_check(ExpClient *client, const char *functions)
 
     exp__url_init(&url);
     exp__url_add(&url, "/access/check");
-    exp__url_q_str(&url, "functions", functions);
-    root = exp__get(client, &url, &arena);
+    exp__url_q_strs(&url, "functions", functions, functions_count);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2220,7 +2220,7 @@ ExpAccessChecks *exp_access_check(ExpClient *client, const char *functions)
     return answer;
 }
 
-ExpContentClassList *exp_list_classes(ExpClient *client)
+ExpContentClassList *exp_list_classes(ExpClient *client, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2229,7 +2229,7 @@ ExpContentClassList *exp_list_classes(ExpClient *client)
 
     exp__url_init(&url);
     exp__url_add(&url, "/classes");
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2249,7 +2249,7 @@ ExpContentClassList *exp_list_classes(ExpClient *client)
     return answer;
 }
 
-ExpContentClass *exp_get_class(ExpClient *client, const char *identifier)
+ExpContentClass *exp_get_class(ExpClient *client, const char *identifier, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2259,7 +2259,7 @@ ExpContentClass *exp_get_class(ExpClient *client, const char *identifier)
     exp__url_init(&url);
     exp__url_add(&url, "/classes/");
     exp__url_seg_str(&url, identifier);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2279,7 +2279,7 @@ ExpContentClass *exp_get_class(ExpClient *client, const char *identifier)
     return answer;
 }
 
-ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_id, const char *lang, const char *image_aliases)
+ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_id, const char *lang, const char *image_aliases, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2291,7 +2291,7 @@ ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_i
     exp__url_seg_str(&url, remote_id);
     exp__url_q_str(&url, "lang", lang);
     exp__url_q_str(&url, "imageAliases", image_aliases);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2311,7 +2311,7 @@ ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_i
     return answer;
 }
 
-ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang, const char *image_aliases)
+ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang, const char *image_aliases, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2323,7 +2323,7 @@ ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang
     exp__url_seg_long(&url, content_id);
     exp__url_q_str(&url, "lang", lang);
     exp__url_q_str(&url, "imageAliases", image_aliases);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2343,7 +2343,103 @@ ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang
     return answer;
 }
 
-ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client)
+ExpEditorialInboxItem *exp_editorial_approval_approve(ExpClient *client, long item_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialInboxItem *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/approvals/");
+    exp__url_seg_long(&url, item_id);
+    exp__url_add(&url, "/approve");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialInboxItem *) exp__answer(arena, sizeof(ExpEditorialInboxItem));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_inbox_item(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialInboxItem *exp_editorial_approval_comment(ExpClient *client, long item_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialInboxItem *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/approvals/");
+    exp__url_seg_long(&url, item_id);
+    exp__url_add(&url, "/comments");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialInboxItem *) exp__answer(arena, sizeof(ExpEditorialInboxItem));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_inbox_item(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialInboxItem *exp_editorial_approval_reject(ExpClient *client, long item_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialInboxItem *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/approvals/");
+    exp__url_seg_long(&url, item_id);
+    exp__url_add(&url, "/reject");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialInboxItem *) exp__answer(arena, sizeof(ExpEditorialInboxItem));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_inbox_item(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2352,7 +2448,7 @@ ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client)
 
     exp__url_init(&url);
     exp__url_add(&url, "/editorial/capabilities");
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2372,7 +2468,39 @@ ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client)
     return answer;
 }
 
-ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, const char *role, const char *type, long limit, long offset)
+ExpEditorialContentResult *exp_editorial_content_create(ExpClient *client, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/content");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, const char *role, const char *type, long limit, long offset, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2386,7 +2514,7 @@ ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, co
     exp__url_q_str(&url, "type", type);
     exp__url_q_long(&url, "limit", limit);
     exp__url_q_long(&url, "offset", offset);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2406,7 +2534,133 @@ ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, co
     return answer;
 }
 
-ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, long offset)
+ExpEditorialContentResult *exp_editorial_location_remove(ExpClient *client, long node_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/locations/");
+    exp__url_seg_long(&url, node_id);
+    root = exp__call(client, "DELETE", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_location_hide(ExpClient *client, long node_id)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/locations/");
+    exp__url_seg_long(&url, node_id);
+    exp__url_add(&url, "/hide");
+    root = exp__call(client, "POST", &url, NULL, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_location_move(ExpClient *client, long node_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/locations/");
+    exp__url_seg_long(&url, node_id);
+    exp__url_add(&url, "/move");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_location_reveal(ExpClient *client, long node_id)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/locations/");
+    exp__url_seg_long(&url, node_id);
+    exp__url_add(&url, "/reveal");
+    root = exp__call(client, "POST", &url, NULL, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, long offset, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2417,7 +2671,7 @@ ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, 
     exp__url_add(&url, "/editorial/my-drafts");
     exp__url_q_long(&url, "limit", limit);
     exp__url_q_long(&url, "offset", offset);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2437,7 +2691,7 @@ ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, 
     return answer;
 }
 
-ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long from, long to, const char *language)
+ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long from, long to, const char *language, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2451,7 +2705,7 @@ ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long fro
     exp__url_q_long(&url, "from", from);
     exp__url_q_long(&url, "to", to);
     exp__url_q_str(&url, "language", language);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2471,135 +2725,7 @@ ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long fro
     return answer;
 }
 
-ExpEditorialEditing *exp_editorial_editing(ExpClient *client, long object_id)
-{
-    ExpUrl url;
-    ExpArena *arena;
-    const ExpJson *root;
-    ExpEditorialEditing *answer;
-
-    exp__url_init(&url);
-    exp__url_add(&url, "/editorial/objects/");
-    exp__url_seg_long(&url, object_id);
-    exp__url_add(&url, "/editing");
-    root = exp__get(client, &url, &arena);
-    exp__url_free(&url);
-    if (root == NULL) {
-        return NULL;
-    }
-    if (root->type != EXP_JSON_OBJECT) {
-        exp_arena_free(arena);
-        exp__set_error(client, "the answer is not a JSON object");
-        return NULL;
-    }
-    answer = (ExpEditorialEditing *) exp__answer(arena, sizeof(ExpEditorialEditing));
-    if (answer == NULL) {
-        exp_arena_free(arena);
-        exp__set_error(client, "out of memory");
-        return NULL;
-    }
-    exp__fill_editorial_editing(arena, answer, root);
-    return answer;
-}
-
-ExpEditorialLock *exp_editorial_lock_get(ExpClient *client, long object_id, const char *language)
-{
-    ExpUrl url;
-    ExpArena *arena;
-    const ExpJson *root;
-    ExpEditorialLock *answer;
-
-    exp__url_init(&url);
-    exp__url_add(&url, "/editorial/objects/");
-    exp__url_seg_long(&url, object_id);
-    exp__url_add(&url, "/lock");
-    exp__url_q_str(&url, "language", language);
-    root = exp__get(client, &url, &arena);
-    exp__url_free(&url);
-    if (root == NULL) {
-        return NULL;
-    }
-    if (root->type != EXP_JSON_OBJECT) {
-        exp_arena_free(arena);
-        exp__set_error(client, "the answer is not a JSON object");
-        return NULL;
-    }
-    answer = (ExpEditorialLock *) exp__answer(arena, sizeof(ExpEditorialLock));
-    if (answer == NULL) {
-        exp_arena_free(arena);
-        exp__set_error(client, "out of memory");
-        return NULL;
-    }
-    exp__fill_editorial_lock(arena, answer, root);
-    return answer;
-}
-
-ExpEditorialSchedule *exp_editorial_schedule(ExpClient *client, long object_id)
-{
-    ExpUrl url;
-    ExpArena *arena;
-    const ExpJson *root;
-    ExpEditorialSchedule *answer;
-
-    exp__url_init(&url);
-    exp__url_add(&url, "/editorial/objects/");
-    exp__url_seg_long(&url, object_id);
-    exp__url_add(&url, "/schedule");
-    root = exp__get(client, &url, &arena);
-    exp__url_free(&url);
-    if (root == NULL) {
-        return NULL;
-    }
-    if (root->type != EXP_JSON_OBJECT) {
-        exp_arena_free(arena);
-        exp__set_error(client, "the answer is not a JSON object");
-        return NULL;
-    }
-    answer = (ExpEditorialSchedule *) exp__answer(arena, sizeof(ExpEditorialSchedule));
-    if (answer == NULL) {
-        exp_arena_free(arena);
-        exp__set_error(client, "out of memory");
-        return NULL;
-    }
-    exp__fill_editorial_schedule(arena, answer, root);
-    return answer;
-}
-
-ExpEditorialVersionPage *exp_editorial_versions(ExpClient *client, long object_id, const char *status, long limit, long offset)
-{
-    ExpUrl url;
-    ExpArena *arena;
-    const ExpJson *root;
-    ExpEditorialVersionPage *answer;
-
-    exp__url_init(&url);
-    exp__url_add(&url, "/editorial/objects/");
-    exp__url_seg_long(&url, object_id);
-    exp__url_add(&url, "/versions");
-    exp__url_q_str(&url, "status", status);
-    exp__url_q_long(&url, "limit", limit);
-    exp__url_q_long(&url, "offset", offset);
-    root = exp__get(client, &url, &arena);
-    exp__url_free(&url);
-    if (root == NULL) {
-        return NULL;
-    }
-    if (root->type != EXP_JSON_OBJECT) {
-        exp_arena_free(arena);
-        exp__set_error(client, "the answer is not a JSON object");
-        return NULL;
-    }
-    answer = (ExpEditorialVersionPage *) exp__answer(arena, sizeof(ExpEditorialVersionPage));
-    if (answer == NULL) {
-        exp_arena_free(arena);
-        exp__set_error(client, "out of memory");
-        return NULL;
-    }
-    exp__fill_editorial_version_page(arena, answer, root);
-    return answer;
-}
-
-ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, long version)
+ExpEditorialVersion *exp_editorial_drafts_create(ExpClient *client, long object_id, const char *body_json)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2609,9 +2735,8 @@ ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, lo
     exp__url_init(&url);
     exp__url_add(&url, "/editorial/objects/");
     exp__url_seg_long(&url, object_id);
-    exp__url_add(&url, "/versions/");
-    exp__url_seg_long(&url, version);
-    root = exp__get(client, &url, &arena);
+    exp__url_add(&url, "/drafts");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2631,7 +2756,391 @@ ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, lo
     return answer;
 }
 
-ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, long version, const char *language)
+ExpEditorialEditing *exp_editorial_editing(ExpClient *client, long object_id, const char *if_none_match)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialEditing *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/editing");
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialEditing *) exp__answer(arena, sizeof(ExpEditorialEditing));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_editing(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_location_add(ExpClient *client, long object_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/locations");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialLock *exp_editorial_lock_acquire(ExpClient *client, long object_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialLock *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/lock");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialLock *) exp__answer(arena, sizeof(ExpEditorialLock));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_lock(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialLock *exp_editorial_lock_get(ExpClient *client, long object_id, const char *language, const char *if_none_match)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialLock *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/lock");
+    exp__url_q_str(&url, "language", language);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialLock *) exp__answer(arena, sizeof(ExpEditorialLock));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_lock(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialLock *exp_editorial_lock_force_release(ExpClient *client, long object_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialLock *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/lock/force-release");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialLock *) exp__answer(arena, sizeof(ExpEditorialLock));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_lock(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialLock *exp_editorial_lock_release(ExpClient *client, long object_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialLock *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/lock/release");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialLock *) exp__answer(arena, sizeof(ExpEditorialLock));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_lock(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialSchedule *exp_editorial_schedule(ExpClient *client, long object_id, const char *if_none_match)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialSchedule *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/schedule");
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialSchedule *) exp__answer(arena, sizeof(ExpEditorialSchedule));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_schedule(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_translation_add(ExpClient *client, long object_id, const char *language, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/translations/");
+    exp__url_seg_str(&url, language);
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialContentResult *exp_editorial_translation_remove(ExpClient *client, long object_id, const char *language)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialContentResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/translations/");
+    exp__url_seg_str(&url, language);
+    root = exp__call(client, "DELETE", &url, NULL, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialContentResult *) exp__answer(arena, sizeof(ExpEditorialContentResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_content_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialVersionPage *exp_editorial_versions(ExpClient *client, long object_id, const char *status, long limit, long offset, const char *if_none_match)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialVersionPage *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions");
+    exp__url_q_str(&url, "status", status);
+    exp__url_q_long(&url, "limit", limit);
+    exp__url_q_long(&url, "offset", offset);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialVersionPage *) exp__answer(arena, sizeof(ExpEditorialVersionPage));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_version_page(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, long version, const char *if_none_match)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialVersion *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions/");
+    exp__url_seg_long(&url, version);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialVersion *) exp__answer(arena, sizeof(ExpEditorialVersion));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_version(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialVersion *exp_editorial_drafts_discard(ExpClient *client, long object_id, long version)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialVersion *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions/");
+    exp__url_seg_long(&url, version);
+    exp__url_add(&url, "/discard");
+    root = exp__call(client, "POST", &url, NULL, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialVersion *) exp__answer(arena, sizeof(ExpEditorialVersion));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_version(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, long version, const char *language, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2645,7 +3154,7 @@ ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, l
     exp__url_seg_long(&url, version);
     exp__url_add(&url, "/form");
     exp__url_q_str(&url, "language", language);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2665,7 +3174,106 @@ ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, l
     return answer;
 }
 
-ExpContent *exp_get_location(ExpClient *client, long location_id, const char *lang, const char *image_aliases)
+ExpEditorialPreviewToken *exp_editorial_preview_token(ExpClient *client, long object_id, long version, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialPreviewToken *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions/");
+    exp__url_seg_long(&url, version);
+    exp__url_add(&url, "/preview-token");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialPreviewToken *) exp__answer(arena, sizeof(ExpEditorialPreviewToken));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_preview_token(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialScheduleResult *exp_editorial_drafts_publish(ExpClient *client, long object_id, long version)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialScheduleResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions/");
+    exp__url_seg_long(&url, version);
+    exp__url_add(&url, "/publish");
+    root = exp__call(client, "POST", &url, NULL, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialScheduleResult *) exp__answer(arena, sizeof(ExpEditorialScheduleResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_schedule_result(arena, answer, root);
+    return answer;
+}
+
+ExpEditorialScheduleResult *exp_editorial_schedule_set(ExpClient *client, long object_id, long version, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpEditorialScheduleResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/editorial/objects/");
+    exp__url_seg_long(&url, object_id);
+    exp__url_add(&url, "/versions/");
+    exp__url_seg_long(&url, version);
+    exp__url_add(&url, "/schedule");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpEditorialScheduleResult *) exp__answer(arena, sizeof(ExpEditorialScheduleResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_editorial_schedule_result(arena, answer, root);
+    return answer;
+}
+
+ExpContent *exp_get_location(ExpClient *client, long location_id, const char *lang, const char *image_aliases, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2677,7 +3285,7 @@ ExpContent *exp_get_location(ExpClient *client, long location_id, const char *la
     exp__url_seg_long(&url, location_id);
     exp__url_q_str(&url, "lang", lang);
     exp__url_q_str(&url, "imageAliases", image_aliases);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2697,7 +3305,7 @@ ExpContent *exp_get_location(ExpClient *client, long location_id, const char *la
     return answer;
 }
 
-ExpContentPage *exp_list_children(ExpClient *client, long location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *sort, const char *order, const char *class_, long depth)
+ExpContentPage *exp_list_children(ExpClient *client, long location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *sort, const char *order, const char *class_, long depth, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2717,7 +3325,7 @@ ExpContentPage *exp_list_children(ExpClient *client, long location_id, const cha
     exp__url_q_str(&url, "order", order);
     exp__url_q_str(&url, "class", class_);
     exp__url_q_long(&url, "depth", depth);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2737,7 +3345,7 @@ ExpContentPage *exp_list_children(ExpClient *client, long location_id, const cha
     return answer;
 }
 
-ExpMediaAliases *exp_media_aliases(ExpClient *client)
+ExpMediaAliases *exp_media_aliases(ExpClient *client, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2746,7 +3354,7 @@ ExpMediaAliases *exp_media_aliases(ExpClient *client)
 
     exp__url_init(&url);
     exp__url_add(&url, "/media/aliases");
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2766,7 +3374,7 @@ ExpMediaAliases *exp_media_aliases(ExpClient *client)
     return answer;
 }
 
-ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const char *attribute, const char *language)
+ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const char *attribute, const char *language, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2779,7 +3387,7 @@ ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const c
     exp__url_add(&url, "/");
     exp__url_seg_str(&url, attribute);
     exp__url_q_str(&url, "language", language);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2799,7 +3407,7 @@ ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const c
     return answer;
 }
 
-ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *attribute, const char *language, const char *aliases)
+ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *attribute, const char *language, const char *const *aliases, long aliases_count, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2812,8 +3420,8 @@ ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *a
     exp__url_add(&url, "/");
     exp__url_seg_str(&url, attribute);
     exp__url_q_str(&url, "language", language);
-    exp__url_q_str(&url, "aliases", aliases);
-    root = exp__get(client, &url, &arena);
+    exp__url_q_strs(&url, "aliases", aliases, aliases_count);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2833,7 +3441,75 @@ ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *a
     return answer;
 }
 
-ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id)
+ExpMediaFocalPointResult *exp_media_focal_point_set(ExpClient *client, long content_id, const char *attribute, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpMediaFocalPointResult *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/media/images/");
+    exp__url_seg_long(&url, content_id);
+    exp__url_add(&url, "/");
+    exp__url_seg_str(&url, attribute);
+    exp__url_add(&url, "/focal-point");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpMediaFocalPointResult *) exp__answer(arena, sizeof(ExpMediaFocalPointResult));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_media_focal_point_result(arena, answer, root);
+    return answer;
+}
+
+ExpMediaUploadSigned *exp_media_upload_sign(ExpClient *client, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpMediaUploadSigned *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/media/uploads");
+    if (body_json == NULL) {
+        url.failed = 1;
+    }
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpMediaUploadSigned *) exp__answer(arena, sizeof(ExpMediaUploadSigned));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_media_upload_signed(arena, answer, root);
+    return answer;
+}
+
+ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2843,7 +3519,7 @@ ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id
     exp__url_init(&url);
     exp__url_add(&url, "/media/uploads/");
     exp__url_seg_str(&url, upload_id);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2863,7 +3539,38 @@ ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id
     return answer;
 }
 
-ExpDocument *exp_get_open_api_document(ExpClient *client)
+ExpMediaUpload *exp_media_upload_commit(ExpClient *client, const char *upload_id, const char *body_json)
+{
+    ExpUrl url;
+    ExpArena *arena;
+    const ExpJson *root;
+    ExpMediaUpload *answer;
+
+    exp__url_init(&url);
+    exp__url_add(&url, "/media/uploads/");
+    exp__url_seg_str(&url, upload_id);
+    exp__url_add(&url, "/commit");
+    root = exp__call(client, "POST", &url, body_json, NULL, &arena);
+    exp__url_free(&url);
+    if (root == NULL) {
+        return NULL;
+    }
+    if (root->type != EXP_JSON_OBJECT) {
+        exp_arena_free(arena);
+        exp__set_error(client, "the answer is not a JSON object");
+        return NULL;
+    }
+    answer = (ExpMediaUpload *) exp__answer(arena, sizeof(ExpMediaUpload));
+    if (answer == NULL) {
+        exp_arena_free(arena);
+        exp__set_error(client, "out of memory");
+        return NULL;
+    }
+    exp__fill_media_upload(arena, answer, root);
+    return answer;
+}
+
+ExpDocument *exp_get_open_api_document(ExpClient *client, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2872,7 +3579,7 @@ ExpDocument *exp_get_open_api_document(ExpClient *client)
 
     exp__url_init(&url);
     exp__url_add(&url, "/openapi.json");
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2887,7 +3594,7 @@ ExpDocument *exp_get_open_api_document(ExpClient *client)
     return answer;
 }
 
-ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const char *path, const char *lang, const char *image_aliases)
+ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const char *path, const char *lang, const char *image_aliases, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2900,7 +3607,7 @@ ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const cha
     exp__url_q_str(&url, "path", path);
     exp__url_q_str(&url, "lang", lang);
     exp__url_q_str(&url, "imageAliases", image_aliases);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2920,7 +3627,7 @@ ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const cha
     return answer;
 }
 
-ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_, long parent_location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor)
+ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_, long parent_location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2937,7 +3644,7 @@ ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_,
     exp__url_q_long(&url, "limit", limit);
     exp__url_q_long(&url, "offset", offset);
     exp__url_q_str(&url, "cursor", cursor);
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;
@@ -2957,7 +3664,7 @@ ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_,
     return answer;
 }
 
-ExpVersion *exp_get_version(ExpClient *client)
+ExpVersion *exp_get_version(ExpClient *client, const char *if_none_match)
 {
     ExpUrl url;
     ExpArena *arena;
@@ -2966,7 +3673,7 @@ ExpVersion *exp_get_version(ExpClient *client)
 
     exp__url_init(&url);
     exp__url_add(&url, "/version");
-    root = exp__get(client, &url, &arena);
+    root = exp__call(client, "GET", &url, NULL, if_none_match, &arena);
     exp__url_free(&url);
     if (root == NULL) {
         return NULL;

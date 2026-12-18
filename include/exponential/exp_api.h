@@ -1001,59 +1001,104 @@ struct ExpVersionGraphql {
 };
 
 /* The operations: NULL on a failure (exp_client_error() says why); release an answer with exp_free().
- * Pass NULL for an optional string and EXP_UNSET for an optional integer. */
+ * Pass NULL for an optional string, EXP_UNSET for an optional integer, -1 for an optional boolean, NULL and 0
+ * for an optional list. body_json is the request body as JSON text; if_none_match an ETag from exp_client_etag(). */
 /* What the requester may do with each node: read, edit, remove, hide, move, locations, create (which classes), t GET /access/capabilities (accessCapabilities) */
-ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const char *node_ids);
+ExpAccessCapabilities *exp_access_capabilities(ExpClient *client, const long *node_ids, long node_ids_count, const char *if_none_match);
 /* Whether the requester holds module functions (content/create, shop/buy ...): yes, limited or no. GET /access/check (accessCheck) */
-ExpAccessChecks *exp_access_check(ExpClient *client, const char *functions);
+ExpAccessChecks *exp_access_check(ExpClient *client, const char *const *functions, long functions_count, const char *if_none_match);
 /* The content classes of the API and their fields. GET /classes (listClasses) */
-ExpContentClassList *exp_list_classes(ExpClient *client);
+ExpContentClassList *exp_list_classes(ExpClient *client, const char *if_none_match);
 /* One content class. GET /classes/{identifier} (getClass) */
-ExpContentClass *exp_get_class(ExpClient *client, const char *identifier);
+ExpContentClass *exp_get_class(ExpClient *client, const char *identifier, const char *if_none_match);
 /* Content by its remote id. GET /content/remote/{remoteId} (getContentByRemoteId) */
-ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_id, const char *lang, const char *image_aliases);
+ExpContent *exp_get_content_by_remote_id(ExpClient *client, const char *remote_id, const char *lang, const char *image_aliases, const char *if_none_match);
 /* Content by its id. GET /content/{contentId} (getContent) */
-ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang, const char *image_aliases);
+ExpContent *exp_get_content(ExpClient *client, long content_id, const char *lang, const char *image_aliases, const char *if_none_match);
+/* Approves a waiting approval as one of its approvers; the approval workflow then publishes the version (workflo POST /editorial/approvals/{itemId}/approve (editorialApprovalApprove) */
+ExpEditorialInboxItem *exp_editorial_approval_approve(ExpClient *client, long item_id, const char *body_json);
+/* Adds a comment to a collaboration item the requester takes part in, while it is open or waiting (as the approv POST /editorial/approvals/{itemId}/comments (editorialApprovalComment) */
+ExpEditorialInboxItem *exp_editorial_approval_comment(ExpClient *client, long item_id, const char *body_json);
+/* Rejects a waiting approval as one of its approvers. POST /editorial/approvals/{itemId}/reject (editorialApprovalReject) */
+ExpEditorialInboxItem *exp_editorial_approval_reject(ExpClient *client, long item_id, const char *body_json);
 /* What a client needs to know before it edits: settings, upload limit, languages. GET /editorial/capabilities (editorialCapabilities) */
-ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client);
+ExpEditorialCapabilities *exp_editorial_capabilities(ExpClient *client, const char *if_none_match);
+/* Creates content below a location (GraphQL createContent), a draft unless publish is true. POST /editorial/content (editorialContentCreate) */
+ExpEditorialContentResult *exp_editorial_content_create(ExpClient *client, const char *body_json);
 /* The collaboration inbox of the requester: approvals and other items, newest first. GET /editorial/inbox (editorialInbox) */
-ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, const char *role, const char *type, long limit, long offset);
+ExpEditorialInbox *exp_editorial_inbox(ExpClient *client, const char *status, const char *role, const char *type, long limit, long offset, const char *if_none_match);
+/* Removes a location, to the trash by default (GraphQL deleteContent). DELETE /editorial/locations/{nodeId} (editorialLocationRemove) */
+ExpEditorialContentResult *exp_editorial_location_remove(ExpClient *client, long node_id, const char *body_json);
+/* Hides a location and what is below it (GraphQL hideContent). POST /editorial/locations/{nodeId}/hide (editorialLocationHide) */
+ExpEditorialContentResult *exp_editorial_location_hide(ExpClient *client, long node_id);
+/* Moves a location below another (GraphQL moveContent). POST /editorial/locations/{nodeId}/move (editorialLocationMove) */
+ExpEditorialContentResult *exp_editorial_location_move(ExpClient *client, long node_id, const char *body_json);
+/* Reveals a hidden location (GraphQL revealContent). POST /editorial/locations/{nodeId}/reveal (editorialLocationReveal) */
+ExpEditorialContentResult *exp_editorial_location_reveal(ExpClient *client, long node_id);
 /* The drafts of the requester, newest first (content/draft). GET /editorial/my-drafts (editorialMyDrafts) */
-ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, long offset);
+ExpEditorialMyDraftPage *exp_editorial_my_drafts(ExpClient *client, long limit, long offset, const char *if_none_match);
 /* The field-wise difference of two versions of an object. GET /editorial/objects/{objectId}/diff (editorialDiff) */
-ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long from, long to, const char *language);
+ExpEditorialDiff *exp_editorial_diff(ExpClient *client, long object_id, long from, long to, const char *language, const char *if_none_match);
+/* Creates a draft of an object, from the current or a given version, in a language. POST /editorial/objects/{objectId}/drafts (editorialDraftsCreate) */
+ExpEditorialVersion *exp_editorial_drafts_create(ExpClient *client, long object_id, const char *body_json);
 /* Who is editing an object: its drafts changed in the last hour, by version, language and author id. GET /editorial/objects/{objectId}/editing (editorialEditing) */
-ExpEditorialEditing *exp_editorial_editing(ExpClient *client, long object_id);
+ExpEditorialEditing *exp_editorial_editing(ExpClient *client, long object_id, const char *if_none_match);
+/* Places content at one more location (GraphQL addLocation). POST /editorial/objects/{objectId}/locations (editorialLocationAdd) */
+ExpEditorialContentResult *exp_editorial_location_add(ExpClient *client, long object_id, const char *body_json);
+/* Takes the edit lock of an object in a language, or extends one's own; 409 locked while another user holds it. POST /editorial/objects/{objectId}/lock (editorialLockAcquire) */
+ExpEditorialLock *exp_editorial_lock_acquire(ExpClient *client, long object_id, const char *body_json);
 /* Who holds an object in a language for editing, since when and until when. GET /editorial/objects/{objectId}/lock (editorialLockGet) */
-ExpEditorialLock *exp_editorial_lock_get(ExpClient *client, long object_id, const char *language);
+ExpEditorialLock *exp_editorial_lock_get(ExpClient *client, long object_id, const char *language, const char *if_none_match);
+/* Breaks the edit lock of another user (content/unlock); the break is audited and its holder told at the next st POST /editorial/objects/{objectId}/lock/force-release (editorialLockForceRelease) */
+ExpEditorialLock *exp_editorial_lock_force_release(ExpClient *client, long object_id, const char *body_json);
+/* Gives back one's own edit lock of an object in a language. POST /editorial/objects/{objectId}/lock/release (editorialLockRelease) */
+ExpEditorialLock *exp_editorial_lock_release(ExpClient *client, long object_id, const char *body_json);
 /* When an object is to be published and taken down, and whether its class can be scheduled. GET /editorial/objects/{objectId}/schedule (editorialSchedule) */
-ExpEditorialSchedule *exp_editorial_schedule(ExpClient *client, long object_id);
+ExpEditorialSchedule *exp_editorial_schedule(ExpClient *client, long object_id, const char *if_none_match);
+/* Adds a translation copied from the main language, with these fields (GraphQL translateContent). POST /editorial/objects/{objectId}/translations/{language} (editorialTranslationAdd) */
+ExpEditorialContentResult *exp_editorial_translation_add(ExpClient *client, long object_id, const char *language, const char *body_json);
+/* Removes a translation (content/removetranslation); never the main or the last language. DELETE /editorial/objects/{objectId}/translations/{language} (editorialTranslationRemove) */
+ExpEditorialContentResult *exp_editorial_translation_remove(ExpClient *client, long object_id, const char *language);
 /* The versions of an object the requester may read, newest first. GET /editorial/objects/{objectId}/versions (editorialVersions) */
-ExpEditorialVersionPage *exp_editorial_versions(ExpClient *client, long object_id, const char *status, long limit, long offset);
+ExpEditorialVersionPage *exp_editorial_versions(ExpClient *client, long object_id, const char *status, long limit, long offset, const char *if_none_match);
 /* One version of an object. GET /editorial/objects/{objectId}/versions/{version} (editorialVersion) */
-ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, long version);
+ExpEditorialVersion *exp_editorial_version(ExpClient *client, long object_id, long version, const char *if_none_match);
+/* Discards a draft the requester may remove. POST /editorial/objects/{objectId}/versions/{version}/discard (editorialDraftsDiscard) */
+ExpEditorialVersion *exp_editorial_drafts_discard(ExpClient *client, long object_id, long version);
 /* What the edit form of a draft of the requester shows (content/edit/edit.tpl): the object, its class, the langu GET /editorial/objects/{objectId}/versions/{version}/form (editorialDraftsForm) */
-ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, long version, const char *language);
+ExpEditorialForm *exp_editorial_drafts_form(ExpClient *client, long object_id, long version, const char *language, const char *if_none_match);
+/* A short-lived token to read a version with preview(token:) (GraphQL createPreviewToken). POST /editorial/objects/{objectId}/versions/{version}/preview-token (editorialPreviewToken) */
+ExpEditorialPreviewToken *exp_editorial_preview_token(ExpClient *client, long object_id, long version, const char *body_json);
+/* Publishes a draft of the requester through content/publish (its workflows, an approval or a wait-until-date ev POST /editorial/objects/{objectId}/versions/{version}/publish (editorialDraftsPublish) */
+ExpEditorialScheduleResult *exp_editorial_drafts_publish(ExpClient *client, long object_id, long version);
+/* Writes the publish and take-down dates into a draft of the requester, and publishes it to wait for the date wh POST /editorial/objects/{objectId}/versions/{version}/schedule (editorialScheduleSet) */
+ExpEditorialScheduleResult *exp_editorial_schedule_set(ExpClient *client, long object_id, long version, const char *body_json);
 /* The content at a location. GET /locations/{locationId} (getLocation) */
-ExpContent *exp_get_location(ExpClient *client, long location_id, const char *lang, const char *image_aliases);
+ExpContent *exp_get_location(ExpClient *client, long location_id, const char *lang, const char *image_aliases, const char *if_none_match);
 /* The content below a location. GET /locations/{locationId}/children (listChildren) */
-ExpContentPage *exp_list_children(ExpClient *client, long location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *sort, const char *order, const char *class_, long depth);
+ExpContentPage *exp_list_children(ExpClient *client, long location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *sort, const char *order, const char *class_, long depth, const char *if_none_match);
 /* The image aliases of the site: sizes, filters and the formats it negotiates. GET /media/aliases (mediaAliases) */
-ExpMediaAliases *exp_media_aliases(ExpClient *client);
+ExpMediaAliases *exp_media_aliases(ExpClient *client, const char *if_none_match);
 /* An image or file field: name, type, size, dimensions, PDF pages and EXIF without position. GET /media/files/{contentId}/{attribute} (mediaMetadata) */
-ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const char *attribute, const char *language);
+ExpMediaMetadata *exp_media_metadata(ExpClient *client, long content_id, const char *attribute, const char *language, const char *if_none_match);
 /* An image field: its variations, a srcset, the focal point and crop, the alternative text. GET /media/images/{contentId}/{attribute} (mediaImage) */
-ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *attribute, const char *language, const char *aliases);
+ExpMediaImage *exp_media_image(ExpClient *client, long content_id, const char *attribute, const char *language, const char *const *aliases, long aliases_count, const char *if_none_match);
+/* Sets (or removes, with null) the focal point and the crop rectangle of an image field in a draft of the reques POST /media/images/{contentId}/{attribute}/focal-point (mediaFocalPointSet) */
+ExpMediaFocalPointResult *exp_media_focal_point_set(ExpClient *client, long content_id, const char *attribute, const char *body_json);
+/* A short-lived signed address to send one file to, for a file field of a draft of the requester. POST /media/uploads (mediaUploadSign) */
+ExpMediaUploadSigned *exp_media_upload_sign(ExpClient *client, const char *body_json);
 /* An upload of the requester: received, refused with the reason, committed. GET /media/uploads/{uploadId} (mediaUploadStatus) */
-ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id);
+ExpMediaUpload *exp_media_upload_status(ExpClient *client, const char *upload_id, const char *if_none_match);
+/* Writes a received and checked upload into its field of the draft (the draft is not published). POST /media/uploads/{uploadId}/commit (mediaUploadCommit) */
+ExpMediaUpload *exp_media_upload_commit(ExpClient *client, const char *upload_id, const char *body_json);
 /* This document (also at /api/openapi.json). GET /openapi.json (getOpenApiDocument) */
-ExpDocument *exp_get_open_api_document(ExpClient *client);
+ExpDocument *exp_get_open_api_document(ExpClient *client, const char *if_none_match);
 /* The content at a URL alias of the site (/about/company). GET /resolve (resolvePath) */
-ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const char *path, const char *lang, const char *image_aliases);
+ExpContent *exp_resolve_path(ExpClient *client, const char *url_alias, const char *path, const char *lang, const char *image_aliases, const char *if_none_match);
 /* Search with the search engine of the site. GET /search (search) */
-ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_, long parent_location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor);
+ExpContentPage *exp_search(ExpClient *client, const char *q, const char *class_, long parent_location_id, const char *lang, const char *image_aliases, long limit, long offset, const char *cursor, const char *if_none_match);
 /* The API version, the kernel version and the schema hashes. GET /version (getVersion) */
-ExpVersion *exp_get_version(ExpClient *client);
+ExpVersion *exp_get_version(ExpClient *client, const char *if_none_match);
 
 #ifdef __cplusplus
 }
