@@ -413,7 +413,7 @@ int main(void)
     exp_free(draft);
 
     /* a POST without a body: Content-Length 0 */
-    published = exp_editorial_drafts_publish(c, 90, 4);
+    published = exp_editorial_drafts_publish(c, 90, 4, NULL);
     CHECK(published != NULL);
     if (published == NULL) {
         printf("  %s\n", exp_client_error(c));
